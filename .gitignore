@@ -58,10 +58,10 @@ Validation.cs
 !/linux/*.py
 !/linux/README.md
 !/linux/public.pem
-!/linux/sentinelle/
-/linux/sentinelle/*
-!/linux/sentinelle/*.py
-!/linux/sentinelle/messages.txt
+!/linux/amd_bug_reporter/
+/linux/amd_bug_reporter/*
+!/linux/amd_bug_reporter/*.py
+!/linux/amd_bug_reporter/messages.txt
 !/.github/workflows/
 !/.github/workflows/linux.yml
 !/docs/linux.png

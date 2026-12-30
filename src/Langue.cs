@@ -1,4 +1,4 @@
-// Sentinelle | Diffusion gratuite, revente interdite. Voir LICENSE.
+// AMD Bug Reporter+ | Diffusion gratuite, revente interdite. Voir LICENSE.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -6,7 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 
-namespace Sentinelle
+namespace AmdBugReporter
 {
     internal static class Langue
     {
@@ -22,7 +22,7 @@ namespace Sentinelle
         public static ICollection<string> Cles(string code)=>Textes[code].Keys;
         static Dictionary<string,string> Charger(string code)
         {
-            using var flux=typeof(Langue).Assembly.GetManifestResourceStream("Sentinelle.lang."+code);
+            using var flux=typeof(Langue).Assembly.GetManifestResourceStream("AmdBugReporter.lang."+code);
             using var lecteur=new StreamReader(flux);
             var traduction=new Dictionary<string,string>();
             string ligne;

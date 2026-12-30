@@ -1,4 +1,4 @@
-// Sentinelle | Diffusion gratuite, revente interdite. Voir LICENSE.
+// AMD Bug Reporter+ | Diffusion gratuite, revente interdite. Voir LICENSE.
 using System;
 using System.Diagnostics;
 using System.Drawing;
@@ -11,17 +11,21 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Win32;
-using static Sentinelle.Langue;
+using static AmdBugReporter.Langue;
 
 [assembly: AssemblyTitle("AMD Bug Reporter+")]
-// The 1.4 updater requires this product ID and the original executable name.
+#if COMPAT_150
+// The original updater checks both strings before applying a signed update.
 [assembly: AssemblyProduct("Sentinelle")]
-[assembly: AssemblyMetadata("Licence","Licence Sentinelle de diffusion gratuite 1.0")]
+#else
+[assembly: AssemblyProduct("AMD Bug Reporter+")]
+#endif
+[assembly: AssemblyMetadata("Licence","Licence AMD Bug Reporter+ de diffusion gratuite 1.0")]
 [assembly: AssemblyDescription("Surveillance des incidents AMD et signalement des incidents graphiques Radeon")]
-[assembly: AssemblyVersion("1.5.0.0")]
+[assembly: AssemblyVersion("1.5.1.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
-namespace Sentinelle
+namespace AmdBugReporter
 {
     internal static class Demarrage
     {
@@ -167,7 +171,7 @@ namespace Sentinelle
         }
         static void AfficherLicence()
         {
-            using var flux=typeof(Program).Assembly.GetManifestResourceStream("Sentinelle.Licence");
+            using var flux=typeof(Program).Assembly.GetManifestResourceStream("AmdBugReporter.Licence");
             if(flux==null)return;
             using var lecteur=new StreamReader(flux);
             using var fenetre=new Form {

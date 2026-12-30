@@ -137,3 +137,4 @@ pauseHelp=Suivi en pause. Aucun nouveau rapport ne sera envoyé.
 background=Rester actif à la fermeture de la fenêtre
 trayOnly=Garder seulement l’icône près de l’horloge
 menu=Actions rapides
+v151=L’application Windows s’appelle désormais AMD Bug Reporter+.exe. Tes raccourcis restent valides.

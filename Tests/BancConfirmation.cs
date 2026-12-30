@@ -1,9 +1,9 @@
-// Sentinelle | Diffusion gratuite, revente interdite. Voir LICENSE.
+// AMD Bug Reporter+ | Diffusion gratuite, revente interdite. Voir LICENSE.
 using System;
 using System.Diagnostics;
 using System.Threading;
 using System.Windows.Forms;
-using Sentinelle;
+using AmdBugReporter;
 
 // Faux formulaire dans ce seul processus. Aucun démarrage ni interaction avec un outil AMD.
 internal static class BancConfirmation

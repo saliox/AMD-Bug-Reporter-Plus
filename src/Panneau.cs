@@ -1,11 +1,11 @@
-// Sentinelle | Diffusion gratuite, revente interdite. Voir LICENSE.
+// AMD Bug Reporter+ | Diffusion gratuite, revente interdite. Voir LICENSE.
 using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.Windows.Forms;
-using static Sentinelle.Langue;
+using static AmdBugReporter.Langue;
 
-namespace Sentinelle
+namespace AmdBugReporter
 {
     internal enum Rubrique { Signaler, Nouveautes, Consentement }
 
@@ -13,7 +13,7 @@ namespace Sentinelle
     // Les fiches, données du PC et journaux ne sont jamais passés au navigateur.
     internal sealed class Panneau:Form
     {
-        public const string Depot="https://github.com/saliox/Sentinelle";
+        public const string Depot="https://github.com/saliox/AMD-Bug-Reporter-Plus";
         public static string Formulaire=>Depot+"/issues/new?template=bug.yml&version="+Langue.Version;
         internal readonly Button Principal,Secondaire,Retour;
         internal static DialogResult Ouvrir(Form parent,Rubrique mode)
@@ -51,9 +51,9 @@ namespace Sentinelle
             }
             if(infos){
                 Ligne(Langue.Version+"    ·    "+T("current"),true);
+                Ligne(T("v151"));
+                Ligne("1.5.0",true);
                 Ligne(T("v15"));
-                Ligne("1.4.0",true);
-                Ligne(T("v14a")+" "+T("v14b"));
                 var opt=new CheckBox{Name="maj",Text=T("updateAuto"),Checked=mises?.Auto??true,
                     Bounds=new Rectangle(24,y,510,28),ForeColor=ForeColor,Font=new Font("Segoe UI",10.2f,FontStyle.Bold)};
                 Controls.Add(opt);

@@ -1,4 +1,4 @@
-// Sentinelle | Diffusion gratuite, revente interdite. Voir LICENSE.
+// AMD Bug Reporter+ | Diffusion gratuite, revente interdite. Voir LICENSE.
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -6,18 +6,22 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Windows.Forms;
 
-namespace Sentinelle
+namespace AmdBugReporter
 {
     internal static class Installation
     {
-        const string Nom="Sentinelle.exe", Prefixe="Sentinelle.maj-";
+        internal const string Nom="AMD Bug Reporter+.exe";
+        const string Prefixe="AMD-Bug-Reporter-Plus.maj-";
+        const string AncienNom="Sentinelle.exe", AncienPrefixe="Sentinelle.maj-";
         const int Fonctionne=41;
         static string Dossier=>Path.GetDirectoryName(Application.ExecutablePath);
-        static Version VersionLocale(string chemin)
+        static Version VersionLocale(string chemin,bool ancienneIdentite=false)
         {
             if((File.GetAttributes(chemin)&FileAttributes.ReparsePoint)!=0)throw new IOException();
             var info=FileVersionInfo.GetVersionInfo(chemin);
-            if(info.ProductName!="Sentinelle" || info.OriginalFilename!=Nom || info.FilePrivatePart!=0)
+            bool normal=info.ProductName==Langue.Produit && info.OriginalFilename==Nom;
+            bool ancien=ancienneIdentite && info.ProductName=="Sentinelle" && info.OriginalFilename==AncienNom;
+            if((!normal && !ancien) || info.FilePrivatePart!=0)
                 throw new InvalidDataException();
             return new Version(info.FileMajorPart,info.FileMinorPart,info.FileBuildPart);
         }
@@ -35,22 +39,35 @@ namespace Sentinelle
             WorkingDirectory=Path.GetDirectoryName(exe),UseShellExecute=false,CreateNoWindow=true
         })??throw new IOException();
 
-        static bool EstAuxiliaire(string nom)=>nom.StartsWith(Prefixe,StringComparison.Ordinal) &&
-            nom.EndsWith(".exe",StringComparison.Ordinal) && nom.Length==Prefixe.Length+36 &&
-            Guid.TryParseExact(nom.Substring(Prefixe.Length,32),"N",out _);
+        // Keep the installed path for existing shortcuts and the Windows startup entry.
+        internal static string PrefixePour(string nom) =>
+            string.Equals(nom,Nom,StringComparison.OrdinalIgnoreCase)?Prefixe:
+            string.Equals(nom,AncienNom,StringComparison.OrdinalIgnoreCase)?AncienPrefixe:null;
+
+        internal static string CiblePour(string nom)
+        {
+            foreach(var prefixe in new[]{Prefixe,AncienPrefixe}){
+                if(nom.Length==prefixe.Length+36 && nom.StartsWith(prefixe,StringComparison.Ordinal) &&
+                   nom.EndsWith(".exe",StringComparison.Ordinal) &&
+                   Guid.TryParseExact(nom.Substring(prefixe.Length,32),"N",out _))
+                    return prefixe==Prefixe?Nom:AncienNom;
+            }
+            return null;
+        }
         public static void Nettoyer()
         {
             try{
-                if(!string.Equals(Path.GetFileName(Application.ExecutablePath),Nom,StringComparison.OrdinalIgnoreCase))return;
-                foreach(var f in Directory.EnumerateFiles(Dossier,Prefixe+"*.exe").Take(32))
-                    if(EstAuxiliaire(Path.GetFileName(f)) && Empreinte(f)==Empreinte(Application.ExecutablePath))
+                var prefixe=PrefixePour(Path.GetFileName(Application.ExecutablePath));
+                if(prefixe==null)return;
+                foreach(var f in Directory.EnumerateFiles(Dossier,prefixe+"*.exe").Take(32))
+                    if(CiblePour(Path.GetFileName(f))!=null && Empreinte(f)==Empreinte(Application.ExecutablePath))
                         File.Delete(f);
             }catch{/* Le programme de mise à jour est peut-être encore ouvert. */}
         }
 
         internal static void VerifierVersion(MiseAJour paquet)
         {
-            string essai=Path.Combine(Path.GetTempPath(),"Sentinelle-"+Guid.NewGuid().ToString("N")+".tmp");
+            string essai=Path.Combine(Path.GetTempPath(),"AMD-Bug-Reporter-Plus-"+Guid.NewGuid().ToString("N")+".tmp");
             var fichier=new FileStream(essai,FileMode.CreateNew,FileAccess.Write,FileShare.None);
             try{
                 using(fichier)fichier.Write(paquet.Binaire,0,paquet.Binaire.Length);
@@ -63,9 +80,9 @@ namespace Sentinelle
         public static void Preparer(MiseAJour paquet,bool relancer)
         {
             string actif=Application.ExecutablePath;
-            if(!string.Equals(Path.GetFileName(actif),Nom,StringComparison.OrdinalIgnoreCase)||
-               VersionLocale(actif)>=paquet.Version || new Uri(actif).IsUnc)throw new IOException();
-            string fichier=Path.Combine(Dossier,Prefixe+Guid.NewGuid().ToString("N")+".exe");
+            var prefixe=PrefixePour(Path.GetFileName(actif));
+            if(prefixe==null || VersionLocale(actif,true)>=paquet.Version || new Uri(actif).IsUnc)throw new IOException();
+            string fichier=Path.Combine(Dossier,prefixe+Guid.NewGuid().ToString("N")+".exe");
             using(var sortie=new FileStream(fichier,FileMode.CreateNew,FileAccess.Write,FileShare.None)){
                 sortie.Write(paquet.Binaire,0,paquet.Binaire.Length);
                 sortie.Flush(true);
@@ -101,21 +118,22 @@ namespace Sentinelle
             try{
                 using var tableau=new Tableau();
                 return tableau.Handle!=IntPtr.Zero && Langue.Codes.All(code=>Langue.Cles(code).Count>0)
-                    && typeof(Program).Assembly.GetManifestResourceInfo("Sentinelle.Licence")!=null ? Fonctionne : 1;
+                    && typeof(Program).Assembly.GetManifestResourceInfo("AmdBugReporter.Licence")!=null ? Fonctionne : 1;
             }catch{return 1;}
         }
         internal static int Appliquer(string[] args)
         {
             var moi=Application.ExecutablePath;
-            if(!EstAuxiliaire(Path.GetFileName(moi)) || args.Length!=4 ||
+            string cibleNom=CiblePour(Path.GetFileName(moi));
+            if(cibleNom==null || args.Length!=4 ||
                 !int.TryParse(args[1],out int pid)||pid<=0 || (args[3]!="restart" && args[3]!="exit"))return 2;
-            string cible=Path.Combine(Dossier,Nom),copie=moi+".tmp",ancienne=moi+".bak";
+            string cible=Path.Combine(Dossier,cibleNom),copie=moi+".tmp",ancienne=moi+".bak";
             try{
                 try{
                     using var parent=Process.GetProcessById(pid);
                     if(!parent.WaitForExit(45000))return 3;
                 }catch(ArgumentException){/* Le processus est déjà fermé. */}
-                if(VersionLocale(cible)>=VersionLocale(moi)||Empreinte(cible)!=args[2])return 4;
+                if(VersionLocale(cible,true)>=VersionLocale(moi,cibleNom==AncienNom)||Empreinte(cible)!=args[2])return 4;
                 File.Copy(moi,copie,false);
                 if(Empreinte(copie)!=Empreinte(moi))return 5;
                 bool ok=Remplacer(cible,copie,ancienne,Tester);

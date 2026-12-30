@@ -6,7 +6,7 @@ When a game freezes, the AMDGPU driver may log a timeout, a reset and a recovery
 
 ## Install on Ubuntu or Debian
 
-[Download the Debian package](https://github.com/saliox/Sentinelle/releases/latest/download/AMD-Bug-Reporter-Plus-Linux.deb) and open it with your software installer. Or run this command in the download folder.
+[Download the Debian package](https://github.com/saliox/AMD-Bug-Reporter-Plus/releases/latest/download/AMD-Bug-Reporter-Plus-Linux.deb) and open it with your software installer. Or run this command in the download folder.
 
 ```sh
 sudo apt install ./AMD-Bug-Reporter-Plus-Linux.deb
@@ -16,7 +16,7 @@ Open **AMD Bug Reporter+** from your applications menu. The package uses the sys
 
 ## Run the portable file
 
-[Download the portable app](https://github.com/saliox/Sentinelle/releases/latest/download/AMD-Bug-Reporter-Plus-Linux.pyz). Use Python 3.10 or newer with GTK 3 and PyGObject. On Ubuntu and Debian, the desktop dependencies are `python3-gi` and `gir1.2-gtk-3.0`.
+[Download the portable app](https://github.com/saliox/AMD-Bug-Reporter-Plus/releases/latest/download/AMD-Bug-Reporter-Plus-Linux.pyz). Use Python 3.10 or newer with GTK 3 and PyGObject. On Ubuntu and Debian, the desktop dependencies are `python3-gi` and `gir1.2-gtk-3.0`.
 
 ```sh
 /usr/bin/python3 AMD-Bug-Reporter-Plus-Linux.pyz
@@ -42,7 +42,7 @@ On launch the app looks back seven days, including earlier boots if the journal 
 
 Local history lives in `$XDG_STATE_HOME/sentinelle/history.json` or `~/.local/state/sentinelle/history.json`. It keeps up to 5,000 signals for 30 days, including timestamps, categories, queue types and shortened hashes used to separate GPUs and boots. Raw messages, process names, command lines and hardware addresses are omitted.
 
-The portable file checks GitHub daily when it is writable, owned by your user and OpenSSL is available. You can turn this off in **What’s new?**. It verifies the signature and version, then tests the new file before replacing the old one. The [release page](https://github.com/saliox/Sentinelle/releases/latest) also provides checksums and signatures.
+The portable file checks GitHub daily when it is writable, owned by your user and OpenSSL is available. You can turn this off in **What’s new?**. It verifies the signature and version, then tests the new file before replacing the old one. The [release page](https://github.com/saliox/AMD-Bug-Reporter-Plus/releases/latest) also provides checksums and signatures.
 
 ## Build and test
 

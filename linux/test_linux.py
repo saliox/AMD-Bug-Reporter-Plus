@@ -8,11 +8,11 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
-from sentinelle import BRAND
-from sentinelle.i18n import CODES, catalog, detect, translations
-from sentinelle.monitor import (Event, History, JournalError, classify, decode, demo_events,
+from amd_bug_reporter import BRAND
+from amd_bug_reporter.i18n import CODES, catalog, detect, translations
+from amd_bug_reporter.monitor import (Event, History, JournalError, classify, decode, demo_events,
                                 group, primary, read_journal, report)
-from sentinelle import updates
+from amd_bug_reporter import updates
 
 NOW = 1770000000
 
@@ -74,7 +74,7 @@ class MonitorTest(unittest.TestCase):
             for token in ("EXAMPLE_NAME", "0000:07:00.1", "/sample", "9999", "example"):
                 self.assertNotIn(token, text)
             restored = History(h.path)
-            with patch("sentinelle.monitor.time.time", return_value=NOW):
+            with patch("amd_bug_reporter.monitor.time.time", return_value=NOW):
                 restored.load()
             self.assertEqual(restored.events, [event])
             self.assertEqual(restored.language, "ja")

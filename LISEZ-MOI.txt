@@ -1,7 +1,7 @@
 AMD Bug Reporter+    |    Windows 10 / 11 x64    |    .NET Framework 4.8
 
-Extract the ZIP to a writable folder and open Sentinelle.exe. Quit any older
-copy first. The filename keeps the existing update channel working.
+Extract the ZIP to a writable folder and open AMD Bug Reporter+.exe. Quit
+any older copy first. Automatic upgrades preserve existing shortcuts.
 
 The app is independent of AMD. Reports stay on this PC by default. If you
 enable automatic reporting, AMD receives eligible Radeon reports and system
@@ -14,9 +14,9 @@ The ZIP has a detached signature. The executable is unsigned.
 
 FRANÇAIS
 
-Extrais le ZIP dans un dossier accessible en écriture et lance Sentinelle.exe.
-Quitte d’abord toute ancienne version. Le nom du fichier assure la continuité
-des mises à jour.
+Extrais le ZIP dans un dossier accessible en écriture et lance AMD Bug Reporter+.exe.
+Quitte d’abord toute ancienne version. Les mises à jour automatiques préservent
+tes raccourcis.
 
 Cette application est indépendante d’AMD. Les rapports restent locaux par
 défaut. Si tu actives les envois, l’outil officiel transmet à AMD les rapports
@@ -28,6 +28,6 @@ Les rapports en attente restent locaux en cas de pause. Les mises à jour GitHub
 sont désactivables dans « Quoi de neuf ? ». L’archive est signée séparément.
 L’exécutable ne porte pas de signature Windows.
 
-https://github.com/saliox/Sentinelle
+https://github.com/saliox/AMD-Bug-Reporter-Plus
 Free to use and share under LICENSE. Resale prohibited.
 Diffusion gratuite selon le fichier LICENSE. Revente interdite.

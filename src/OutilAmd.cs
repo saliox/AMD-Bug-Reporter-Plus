@@ -1,4 +1,4 @@
-// Sentinelle | Diffusion gratuite, revente interdite. Voir LICENSE.
+// AMD Bug Reporter+ | Diffusion gratuite, revente interdite. Voir LICENSE.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -10,7 +10,7 @@ using System.Text;
 using System.Threading;
 using System.Windows.Automation;
 
-namespace Sentinelle
+namespace AmdBugReporter
 {
     internal static class OutilAmd
     {

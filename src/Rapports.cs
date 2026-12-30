@@ -1,4 +1,4 @@
-// Sentinelle | Diffusion gratuite, revente interdite. Voir LICENSE.
+// AMD Bug Reporter+ | Diffusion gratuite, revente interdite. Voir LICENSE.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -8,7 +8,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Xml.Serialization;
 
-namespace Sentinelle
+namespace AmdBugReporter
 {
     public enum Statut { Historique, Local, EnAttente, AVerifier, Demande, Confirme, Echec }
     public sealed class Rapport

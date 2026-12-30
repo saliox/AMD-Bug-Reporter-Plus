@@ -1,4 +1,4 @@
-// Sentinelle | Diffusion gratuite, revente interdite. Voir LICENSE.
+// AMD Bug Reporter+ | Diffusion gratuite, revente interdite. Voir LICENSE.
 using System;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -6,7 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Windows.Forms;
-using Sentinelle;
+using AmdBugReporter;
 
 // Le rendu utilise le vrai tableau et uniquement des événements fictifs.
 // Aucun appel au registre du PC, aux journaux, au bureau ou à un outil AMD.

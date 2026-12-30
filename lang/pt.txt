@@ -137,3 +137,4 @@ pauseHelp=Monitoramento pausado. Nenhum novo envio.
 background=Continuar ativo ao fechar a janela
 trayOnly=Mostrar apenas o ícone da bandeja ao fechar
 menu=Ações rápidas
+v151=O app do Windows agora se chama AMD Bug Reporter+.exe. Os atalhos continuam funcionando.

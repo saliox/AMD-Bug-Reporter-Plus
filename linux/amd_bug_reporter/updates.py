@@ -14,7 +14,7 @@ import zipfile
 from . import REPO, VERSION
 from .i18n import asset
 
-API = "https://api.github.com/repos/saliox/Sentinelle/releases/latest"
+API = "https://api.github.com/repos/saliox/AMD-Bug-Reporter-Plus/releases/latest"
 FILE = "AMD-Bug-Reporter-Plus-Linux.pyz"
 OPENSSL = "/usr/bin/openssl"
 HOSTS = {"api.github.com", "github.com", "release-assets.githubusercontent.com",

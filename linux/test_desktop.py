@@ -3,9 +3,9 @@ from pathlib import Path
 import sys
 import time
 
-from sentinelle.desktop import Dashboard, Gdk, Gtk, setup
-from sentinelle.i18n import CODES
-from sentinelle import BRAND
+from amd_bug_reporter.desktop import Dashboard, Gdk, Gtk, setup
+from amd_bug_reporter.i18n import CODES
+from amd_bug_reporter import BRAND
 
 
 def draw():

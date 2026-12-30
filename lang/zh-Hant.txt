@@ -137,3 +137,4 @@ pauseHelp=監控已暫停，不會傳送新報告。
 background=關閉視窗後繼續執行
 trayOnly=關閉時只顯示系統匣圖示
 menu=快速操作
+v151=Windows 程式現已更名為 AMD Bug Reporter+.exe，原有捷徑仍可使用。

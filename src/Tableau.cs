@@ -1,4 +1,4 @@
-// Sentinelle | Diffusion gratuite, revente interdite. Voir LICENSE.
+// AMD Bug Reporter+ | Diffusion gratuite, revente interdite. Voir LICENSE.
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -6,9 +6,9 @@ using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.Linq;
 using System.Windows.Forms;
-using static Sentinelle.Langue;
+using static AmdBugReporter.Langue;
 
-namespace Sentinelle
+namespace AmdBugReporter
 {
     internal sealed class Tableau:Form
     {

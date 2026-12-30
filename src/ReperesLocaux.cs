@@ -1,4 +1,4 @@
-// Sentinelle | Diffusion gratuite, revente interdite. Voir LICENSE.
+// AMD Bug Reporter+ | Diffusion gratuite, revente interdite. Voir LICENSE.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.Eventing.Reader;
@@ -6,7 +6,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 
-namespace Sentinelle
+namespace AmdBugReporter
 {
     // Ces rapprochements alimentent uniquement le tableau. Ils ne modifient jamais une fiche ou sa transmission.
     internal sealed class ReperesLocaux

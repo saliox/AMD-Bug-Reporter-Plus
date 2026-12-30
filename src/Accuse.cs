@@ -1,4 +1,4 @@
-// Sentinelle | Diffusion gratuite, revente interdite. Voir LICENSE.
+// AMD Bug Reporter+ | Diffusion gratuite, revente interdite. Voir LICENSE.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -11,7 +11,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Automation;
 
-namespace Sentinelle
+namespace AmdBugReporter
 {
     internal enum Retour { Inconnu, Traitement, Reussi, Saisie, Refuse, NonEnvoye, Ferme, ActionIncertaine, Dialogue }
 

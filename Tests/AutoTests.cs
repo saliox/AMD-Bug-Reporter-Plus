@@ -1,8 +1,8 @@
-// Sentinelle | Diffusion gratuite, revente interdite. Voir LICENSE.
+// AMD Bug Reporter+ | Diffusion gratuite, revente interdite. Voir LICENSE.
 using System;
 using System.IO;
 using System.Linq;
-using Sentinelle;
+using AmdBugReporter;
 internal static class AutoTests
 {
     static int nb;

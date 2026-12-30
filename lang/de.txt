@@ -137,3 +137,4 @@ pauseHelp=Überwachung pausiert. Keine neuen Berichte.
 background=Beim Schließen weiterlaufen
 trayOnly=Beim Schließen nur das Infobereichssymbol anzeigen
 menu=Schnellzugriff
+v151=Die Windows-App heißt jetzt AMD Bug Reporter+.exe. Bisherige Verknüpfungen bleiben gültig.

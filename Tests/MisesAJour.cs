@@ -1,4 +1,4 @@
-// Sentinelle | Diffusion gratuite, revente interdite. Voir LICENSE.
+// AMD Bug Reporter+ | Diffusion gratuite, revente interdite. Voir LICENSE.
 using System;
 using System.IO;
 using System.IO.Compression;
@@ -7,14 +7,14 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using Sentinelle;
+using AmdBugReporter;
 
 internal static class TestsMisesAJour
 {
     static byte[] Fiche(string version,bool brouillon=false,bool beta=false)=>
         Encoding.ASCII.GetBytes("{\"tag_name\":\""+version+"\",\"draft\":"+(brouillon?"true":"false")+
             ",\"prerelease\":"+(beta?"true":"false")+"}");
-    static byte[] Paquet(string entree="Sentinelle.exe")
+    static byte[] Paquet(string entree="AMD Bug Reporter+.exe")
     {
         using var donnees=new MemoryStream();
         using(var z=new ZipArchive(donnees,ZipArchiveMode.Create,true)){
@@ -28,6 +28,13 @@ internal static class TestsMisesAJour
     internal static async Task Executer(Action<bool,string> verifier)
     {
         var actuelle=new Version(1,4,0);
+        foreach(var nom in new[]{"AMD Bug Reporter+.exe","Sentinelle.exe"}){
+            var prefixe=Installation.PrefixePour(nom);
+            verifier(prefixe!=null && Installation.CiblePour(prefixe+Guid.NewGuid().ToString("N")+".exe")==nom,
+                "chemin conservé "+nom);
+            verifier(Installation.CiblePour(prefixe+"invalide.exe")==null,"auxiliaire invalide");
+        }
+        verifier(Installation.PrefixePour("autre.exe")==null,"fichier de destination inattendu");
         foreach(var v in new[]{"v1.4.0","v1.3.9","v0.9.9"})
             verifier(MiseAJour.LireVersion(Fiche(v),actuelle)==null,"version identique ou ancienne");
         verifier(MiseAJour.LireVersion(Fiche("v1.10.0"),actuelle)==new Version(1,10,0),"comparaison numérique");
@@ -48,8 +55,8 @@ internal static class TestsMisesAJour
         int requetes=0;
         Task<MiseAJour> Essai(byte[] a,byte[] sig,string tag="v1.4.1")=>MiseAJour.Obtenir(actuelle,(url,max)=>{
             requetes++;
-            if(url=="https://api.github.com/repos/saliox/Sentinelle/releases/latest")return Task.FromResult(Fiche(tag));
-            string racine="https://github.com/saliox/Sentinelle/releases/download/v1.4.1/Sentinelle-Windows-x64.zip";
+            if(url=="https://api.github.com/repos/saliox/AMD-Bug-Reporter-Plus/releases/latest")return Task.FromResult(Fiche(tag));
+            string racine="https://github.com/saliox/AMD-Bug-Reporter-Plus/releases/download/v1.4.1/AMD-Bug-Reporter-Plus-Windows-x64.zip";
             if(url==racine+".sig")return Task.FromResult(sig);
             if(url==racine)return Task.FromResult(a);
             throw new Exception("URL de téléchargement inattendue");
@@ -69,8 +76,10 @@ internal static class TestsMisesAJour
         await Refus(Essai(archive.Take(archive.Length/2).ToArray(),signature),"transfert incomplet");
         await Refus(Essai(archive,new byte[0]),"signature absente");
         await Refus(Essai(archive,new byte[signature.Length]),"signature incorrecte");
-        var autre=Paquet("../Sentinelle.exe");
+        var autre=Paquet("../AMD Bug Reporter+.exe");
         await Refus(Essai(autre,Signer(autre)),"entrée hors périmètre");
+        var archivePrecedente=Paquet("Sentinelle.exe");
+        await Refus(Essai(archivePrecedente,Signer(archivePrecedente)),"ancien format refusé sur le canal actuel");
         bool limite=false;
         try{await MiseAJour.LireFlux(new MemoryStream(archive),2,CancellationToken.None);}
         catch(InvalidDataException){limite=true;}

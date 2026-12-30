@@ -1,4 +1,4 @@
-// Sentinelle | Diffusion gratuite, revente interdite. Voir LICENSE.
+// AMD Bug Reporter+ | Diffusion gratuite, revente interdite. Voir LICENSE.
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -7,7 +7,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace Sentinelle
+namespace AmdBugReporter
 {
     // Un seul échantillon de contexte reste en mémoire. Aucun titre, contenu ou chemin n’est archivé.
     internal sealed class Contexte

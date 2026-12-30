@@ -1,10 +1,10 @@
-// Sentinelle | Diffusion gratuite, revente interdite. Voir LICENSE.
+// AMD Bug Reporter+ | Diffusion gratuite, revente interdite. Voir LICENSE.
 using System;
 using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Sentinelle;
+using AmdBugReporter;
 
 internal static class Verifier
 {
@@ -20,7 +20,7 @@ internal static class Verifier
             if(args.Length==1 && args[0]=="--github-archive"){
                 var paquet=MiseAJour.Chercher(new Version(0,0,0),CancellationToken.None).GetAwaiter().GetResult();
                 if(paquet==null||paquet.Version.ToString()!=Langue.Version||!paquet.Binaire.SequenceEqual(
-                   File.ReadAllBytes(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Sentinelle.exe"))))
+                   File.ReadAllBytes(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,Installation.Nom))))
                     throw new InvalidDataException();
                 Console.WriteLine("OK • archive publique signée identique au programme compilé");
                 return 0;
@@ -33,7 +33,7 @@ internal static class Verifier
                     Convert.FromBase64String(MiseAJour.Module)).GetAwaiter().GetResult();
                 Installation.VerifierVersion(copie);
                 if(copie.Version.ToString()!=version||!copie.Binaire.SequenceEqual(File.ReadAllBytes(
-                    Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Sentinelle.exe"))))throw new InvalidDataException();
+                    Path.Combine(AppDomain.CurrentDomain.BaseDirectory,Installation.Nom))))throw new InvalidDataException();
                 Console.WriteLine("OK • signature de publication et contenu du programme vérifiés");
                 return 0;
             }

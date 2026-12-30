@@ -5,8 +5,8 @@ from pathlib import Path, PurePosixPath
 import tarfile
 import zipfile
 
-from sentinelle import BRAND, VERSION
-from sentinelle.i18n import CODES
+from amd_bug_reporter import BRAND, VERSION
+from amd_bug_reporter.i18n import CODES
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "bin" / "linux"
@@ -15,12 +15,12 @@ COMMAND = "amd-bug-reporter-plus"
 
 
 def portable():
-    files = {"__main__.py": b"from sentinelle.main import main\nraise SystemExit(main())\n",
+    files = {"__main__.py": b"from amd_bug_reporter.main import main\nraise SystemExit(main())\n",
              "VERSION": VERSION.encode("ascii")}
     for name in ("__init__.py", "main.py", "monitor.py", "desktop.py", "i18n.py", "updates.py", "messages.txt"):
-        files["sentinelle/" + name] = (ROOT / "linux/sentinelle" / name).read_bytes()
+        files["amd_bug_reporter/" + name] = (ROOT / "linux/amd_bug_reporter" / name).read_bytes()
     for name in ["LICENSE", "docs/icone.png", "linux/public.pem"] + [f"lang/{code}.txt" for code in CODES]:
-        files["sentinelle/" + name] = (ROOT / name).read_bytes()
+        files["amd_bug_reporter/" + name] = (ROOT / name).read_bytes()
     target = BytesIO()
     target.write(b"#!/usr/bin/python3\n")
     with zipfile.ZipFile(target, "w") as archive:
@@ -67,7 +67,7 @@ Priority: optional
 Maintainer: saliox <84040849+saliox@users.noreply.github.com>
 Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-3.0, systemd
 Recommends: gir1.2-ayatanaappindicator3-0.1
-Homepage: https://github.com/saliox/Sentinelle
+Homepage: https://github.com/saliox/AMD-Bug-Reporter-Plus
 Description: Independent AMDGPU crash reporting assistant
  Groups related AMDGPU kernel events into a local report for manual review.
 """

@@ -12,7 +12,7 @@ def asset(name):
     if Path(__file__).is_file():
         source = Path(__file__).resolve().parents[2]
         return (Path(__file__).with_name(name) if name == "messages.txt" else source / name).read_bytes()
-    return pkgutil.get_data("sentinelle", name)
+    return pkgutil.get_data("amd_bug_reporter", name)
 
 
 def detect(env=None):

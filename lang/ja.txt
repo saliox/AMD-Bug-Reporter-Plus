@@ -137,3 +137,4 @@ pauseHelp=監視を一時停止しています。新しいレポートは送信�
 background=閉じてもバックグラウンドで実行
 trayOnly=閉じたらトレイアイコンのみ表示
 menu=クイック操作
+v151=Windows 版のファイル名は AMD Bug Reporter+.exe になりました。既存のショートカットは引き続き使えます。

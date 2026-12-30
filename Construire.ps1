@@ -1,5 +1,6 @@
-﻿# Sentinelle | Diffusion gratuite, revente interdite. Voir LICENSE.
-param([switch]$Tests)
+﻿# AMD Bug Reporter+ | Diffusion gratuite, revente interdite. Voir LICENSE.
+param([switch]$Tests,[switch]$Compatibilite)
+if ($Tests -and $Compatibilite) { throw 'Les cibles de test et de compatibilité sont distinctes.' }
 $ErrorActionPreference = 'Stop'
 Push-Location -LiteralPath $PSScriptRoot
 try {
@@ -17,9 +18,9 @@ try {
     $options = @('/noconfig','/nostdlib+','/nologo','/langversion:10.0','/codepage:65001',
         '/deterministic+','/optimize+','/platform:x64','/warn:4')
     $files = @(Get-ChildItem -LiteralPath src -Filter '*.cs' | ForEach-Object FullName)
-    $options += '/resource:LICENSE,Sentinelle.Licence',"/pathmap:$PSScriptRoot=/_"
+    $options += '/resource:LICENSE,AmdBugReporter.Licence',"/pathmap:$PSScriptRoot=/_"
     foreach ($langue in Get-ChildItem -LiteralPath 'lang' -Filter '*.txt' -File) {
-        $options += "/resource:$($langue.FullName),Sentinelle.lang.$($langue.BaseName)"
+        $options += "/resource:$($langue.FullName),AmdBugReporter.lang.$($langue.BaseName)"
     }
     $null = New-Item -ItemType Directory -Path 'bin' -Force
     if ($Tests) {
@@ -27,8 +28,14 @@ try {
         $options += '/target:exe','/main:Verifier','/define:TESTS'
         $files += @(Get-ChildItem -LiteralPath Tests -Filter '*.cs' | ForEach-Object FullName)
     } else {
-        $out = 'bin\Sentinelle.exe'
-        $options += '/target:winexe','/main:Sentinelle.Program','/win32icon:src\signal.ico'
+        $out = 'bin\AMD Bug Reporter+.exe'
+        if ($Compatibilite) {
+            # Only for the update protocol shipped with versions 1.4.0 and 1.5.0.
+            $null = New-Item -ItemType Directory -Path 'bin\compat' -Force
+            $out = 'bin\compat\Sentinelle.exe'
+            $options += '/define:COMPAT_150'
+        }
+        $options += '/target:winexe','/main:AmdBugReporter.Program','/win32icon:src\signal.ico'
     }
     & $dotnet $compiler.FullName @options @refs "/out:$out" @files
     if ($LASTEXITCODE -ne 0) { throw 'La compilation a échoué.' }

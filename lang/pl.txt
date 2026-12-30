@@ -137,3 +137,4 @@ pauseHelp=Monitorowanie wstrzymane. Raporty nie będą wysyłane.
 background=Działaj po zamknięciu okna
 trayOnly=Po zamknięciu tylko ikona w zasobniku
 menu=Szybkie działania
+v151=Aplikacja Windows ma teraz nazwę AMD Bug Reporter+.exe. Skróty nadal działają.

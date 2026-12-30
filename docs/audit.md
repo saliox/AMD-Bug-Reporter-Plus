@@ -32,7 +32,7 @@ AMD Bug Reporter+ checks the public GitHub release page through its API. These r
 
 Only a newer stable version is eligible. The updater verifies a detached RSA/SHA-256 signature with the public key built into AMD Bug Reporter+, checks the ZIP contents and compares the executable version with the release tag. The ZIP signature is separate from Windows Authenticode. The executable itself is unsigned.
 
-Updates require a writable local folder and the original filename `Sentinelle.exe`. The app waits for ongoing work to finish, saves the current profile and replaces only the executable after exit. A startup check opens the new interface without loading the user profile. If that check fails, the updater attempts to restore the previous executable. By default the close button leaves the app running near the clock. Use **☰** to change this or **Quit** to exit. If you pause monitoring, pending reports are kept local and events during the pause are skipped. A submission already sent cannot be recalled.
+Updates require a writable local folder and the installed filename `AMD Bug Reporter+.exe`. Upgrades keep the existing executable path so shortcuts still work. The app waits for ongoing work to finish, saves the current profile and replaces only the executable after exit. A startup check opens the new interface without loading the user profile. If that check fails, the updater attempts to restore the previous executable. By default the close button leaves the app running near the clock. Use **☰** to change this or **Quit** to exit. If you pause monitoring, pending reports are kept local and events during the pause are skipped. A submission already sent cannot be recalled.
 
 ## Build and test
 
@@ -45,5 +45,7 @@ Use Windows x64, .NET Framework 4.8 and a .NET SDK with a C# 10 compiler. From t
 ```
 
 The standard suite runs offline with synthetic events, simulated AMD forms and a temporary update key. A live AMD submission is excluded from the test build. These checks do not cover every driver, hardware combination or failure during a power outage.
+
+The standard build produces `AMD Bug Reporter+.exe`. To support users upgrading directly from 1.4.0 or 1.5.0, maintainers also build with `./Construire.ps1 -Compatibilite` and sign the legacy ZIP separately. Those versions require the original archive name and executable metadata. Both builds fetch subsequent updates from the new repository.
 
 Use `Verifier.exe --captures` to render the sample windows directly, or `Verifier.exe --github` to check the public release without installing it. To verify a packaged build against your local executable, run `Verifier.exe --archive <folder>` with the ZIP and its matching `.sig` file in that folder.

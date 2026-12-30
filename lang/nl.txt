@@ -137,3 +137,4 @@ pauseHelp=Controle gepauzeerd. Geen nieuwe meldingen.
 background=Actief blijven na sluiten
 trayOnly=Na sluiten alleen het systeemvakpictogram tonen
 menu=Snelle acties
+v151=De Windows-app heet nu AMD Bug Reporter+.exe. Je snelkoppelingen blijven werken.

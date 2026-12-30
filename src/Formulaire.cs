@@ -1,4 +1,4 @@
-// Sentinelle | Diffusion gratuite, revente interdite. Voir LICENSE.
+// AMD Bug Reporter+ | Diffusion gratuite, revente interdite. Voir LICENSE.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -8,7 +8,7 @@ using System.Threading;
 using System.Windows.Automation;
 using System.Text.RegularExpressions;
 
-namespace Sentinelle
+namespace AmdBugReporter
 {
     internal sealed class Brouillon
     {

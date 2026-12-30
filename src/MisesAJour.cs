@@ -1,4 +1,4 @@
-// Sentinelle | Diffusion gratuite, revente interdite. Voir LICENSE.
+// AMD Bug Reporter+ | Diffusion gratuite, revente interdite. Voir LICENSE.
 using System;
 using System.IO;
 using System.IO.Compression;
@@ -11,11 +11,11 @@ using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Sentinelle
+namespace AmdBugReporter
 {
     internal sealed class MiseAJour
     {
-        internal const string Archive="Sentinelle-Windows-x64.zip";
+        internal const string Archive="AMD-Bug-Reporter-Plus-Windows-x64.zip";
         internal const string Signature=Archive+".sig";
         internal const string Module="tnvmTnMyfmu9An9JpUDrSg0td9h8nd2XqxHkKVzhpNhmPxVhCfIdfU86S/oqotKNSJsLAJL1oLmAnQAYyhNnnojxmCdBr4aUq0tpOmnIpC2UzuOltufmVntArsvIEcM+RS5CSb089u+iRgtZfYATorNlZ3AGvsRB1JyLPgBNxBApe3z4eVkPGyBoXX6oFRI2nHfNBIqnaWGd6AO5+3I2UuQUx0za0Qj6P8DS8Uf1ZeO9LdH/aeZ+RITTWZ6CrBHOEj8kN7MnfQDkifOvWA69B/kG83VgbclNL7WP7BV0+Pe72rn5CbuLVk7d/SNISWNCzp+BbX9MMvf9mcMYwdjOP3O2jmIQTFbx5uMZIcML61Leisi8myLViX0C4OIQBnrh2gWaezgjSG/md7FUf95etH6qFEpmFHhBbdwwRKmmZqNM4OmSNdzlyIzYh78WS5GJwsEh/awGvhFH4yA9NWmB4jKvycJO06OFL0aDAlGtpLV09hvc69wbkPMSk6RdeddZ";
         const int TailleMax=16*1024*1024;
@@ -89,7 +89,7 @@ namespace Sentinelle
             using var client=new HttpClient(new HttpClientHandler{
                 UseCookies=false,UseDefaultCredentials=false,AllowAutoRedirect=false
             });
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("Sentinelle");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("AMD-Bug-Reporter-Plus");
             var paquet=await Obtenir(installee,(url,max)=>Lire(client,new Uri(url),max,delai.Token),
                 Convert.FromBase64String(Module)).ConfigureAwait(false);
             if(paquet!=null)Installation.VerifierVersion(paquet);
@@ -98,7 +98,7 @@ namespace Sentinelle
 
         internal static async Task<MiseAJour> Obtenir(Version installee,Func<string,int,Task<byte[]>> lire,byte[] module)
         {
-            var json=await lire("https://api.github.com/repos/saliox/Sentinelle/releases/latest",524288).ConfigureAwait(false);
+            var json=await lire("https://api.github.com/repos/saliox/AMD-Bug-Reporter-Plus/releases/latest",524288).ConfigureAwait(false);
             var version=LireVersion(json,installee);
             if(version==null)return null;
             string lien=Panneau.Depot+"/releases/download/v"+version+"/"+Archive;
@@ -111,7 +111,7 @@ namespace Sentinelle
                 throw new InvalidDataException();
             // Ne jamais extraire une arborescence fournie par le réseau.
             using var contenu=new ZipArchive(new MemoryStream(zip,false),ZipArchiveMode.Read);
-            string[] noms={"Sentinelle.exe","LICENSE","LISEZ-MOI.txt"};
+            string[] noms={Installation.Nom,"LICENSE","LISEZ-MOI.txt"};
             if(contenu.Entries.Count!=noms.Length||noms.Any(n=>contenu.GetEntry(n)==null)||
                contenu.Entries.Any(e=>e.Length<=0||e.Length>TailleMax))throw new InvalidDataException();
             var exe=contenu.GetEntry(noms[0]);
