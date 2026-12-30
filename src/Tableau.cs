@@ -30,7 +30,8 @@ namespace AmdBugReporter
         List<Rapport> rapports=new();
         public ReperesLocaux Reperes {get;set;}=new();
         public event Action<bool> ChangerMode,ChangerDemarrage,ChangerBarre;
-        public event Action Quitter,Ouvrir,Nouveautes;
+        public event Action Quitter,Nouveautes;
+        public event Action<Rapport> Ouvrir;
         internal readonly Button Actions;
 
         sealed class Surface:Panel
@@ -141,7 +142,8 @@ namespace AmdBugReporter
             };
             retour.Tick+=(s,e)=>{retour.Stop();copier.Text=T("copy");};
             amd=Bouton(droite,"Ouvrir l’outil AMD",215,314,226,40,false);
-            amd.Click+=(s,e)=>Ouvrir?.Invoke();
+            amd.Name="formulaire";
+            amd.Click+=(s,e)=>Ouvrir?.Invoke(liste.SelectedItem is Rapport r && r.PeutPreRemplir?r:null);
             libLangue=Libelle(this,"",24,598,90,30,9.8f,true,Gris);
             langue=new ComboBox{Name="langue",Bounds=new Rectangle(118,600,208,29),Font=F(10),DropDownStyle=ComboBoxStyle.DropDownList,
                 FlatStyle=FlatStyle.Flat,Cursor=Cursors.Hand,ForeColor=Encre,DropDownHeight=400,IntegralHeight=false};
@@ -311,6 +313,7 @@ namespace AmdBugReporter
         void Detail()
         {
             var r=liste.SelectedItem as Rapport;
+            amd.Text=T(r?.PeutPreRemplir==true?"prefill":"amd");
             copier.Enabled=r!=null;if(!retour.Enabled)copier.Text=T("copy");
             temps.Text=r==null?"":r.Quand.ToLocalTime().ToString("dd MMMM yyyy   ·   HH:mm",Culture);
             raison.Text=r==null?T(rapports.Count==0?"empty":"noResults"):Langue.Titre(r);

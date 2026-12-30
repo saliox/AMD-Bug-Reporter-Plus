@@ -1,5 +1,13 @@
 # What's new in AMD Bug Reporter+
 
+## [1.5.3](https://github.com/saliox/AMD-Bug-Reporter-Plus/releases/tag/v1.5.3)
+
+**Windows** can prefill AMD’s form for a selected Radeon incident. The app checks the selected symptom and driver, preserves existing drafts and distinguishes a draft that is still open from a confirmed submission. If a submission is uncertain, it stays locked against automatic retries.
+
+AMD's search box filters the application list. The app now selects **Other Application** and enters the name in the separate field that appears. Windows may ask you to approve AMD’s tool before the report can leave your PC. The app waits for AMD's reply without approving that prompt for you.
+
+**Linux** includes the updated language files. Reporting on Linux remains manual.
+
 ## [1.5.2](https://github.com/saliox/AMD-Bug-Reporter-Plus/releases/tag/v1.5.2)
 
 **Windows** keeps canceled reports on your PC after a pause. It recognizes repeat reports for the same blue screen when a precise minidump is available. Late evidence can stop a queued report, and ambiguous replies from AMD no longer count as confirmation. Pending reports from earlier versions stay local when you upgrade. Your automatic reporting preference still applies to new eligible incidents.

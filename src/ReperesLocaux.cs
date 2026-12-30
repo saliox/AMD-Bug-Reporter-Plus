@@ -14,7 +14,8 @@ namespace AmdBugReporter
         public DateTime DateLecture;
         public readonly List<DateTime> Hdr=new(), Redemarrages=new();
         readonly Dictionary<string,(int nombre,Statut etat)> groupes=new(StringComparer.OrdinalIgnoreCase);
-        public bool Groupe(Rapport r)=>r!=null && groupes.ContainsKey(r.Id);
+        public bool Groupe(Rapport r)=>r!=null && !(r.Tentative!=default && r.Etat==Statut.Confirme)
+            && groupes.ContainsKey(r.Id);
         public int Nombre(Rapport r)=>Groupe(r)?groupes[r.Id].nombre:0;
         public Statut Etat(Rapport r)=>Groupe(r)?groupes[r.Id].etat:r.Etat;
         internal void LireSuivi(IEnumerable<string> lignes)

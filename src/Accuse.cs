@@ -13,7 +13,7 @@ using System.Windows.Automation;
 
 namespace AmdBugReporter
 {
-    internal enum Retour { Inconnu, Traitement, Reussi, Saisie, Refuse, NonEnvoye, Ferme, ActionIncertaine, Dialogue }
+    internal enum Retour { Inconnu, Traitement, Reussi, Saisie, Refuse, NonEnvoye, Ferme, ActionIncertaine, Dialogue, BrouillonOuvert }
 
     internal static class Accuse
     {
@@ -22,7 +22,18 @@ namespace AmdBugReporter
             Retour.NonEnvoye or Retour.Refuse or Retour.Saisie=>Statut.Echec,
             _=>Statut.Demande
         };
+        public static void Consigner(Rapport r,Retour retour)
+        {
+            r.Etat=Etat(retour);
+            r.Note=Note(retour);
+            r.CodeNote=retour switch{
+                Retour.Reussi=>"confirmedNote",Retour.NonEnvoye=>"notSent",
+                Retour.BrouillonOuvert=>"draftOpen",Retour.Saisie=>"formCheck",
+                Retour.Traitement=>"processing",_=>"noRetry"
+            };
+        }
         public static string Note(Retour retour)=>retour switch{
+            Retour.BrouillonOuvert=>"Le brouillon AMD reste ouvert sans confirmation. Aucun renvoi automatique.",
             Retour.Reussi=>"L’outil AMD a confirmé l’envoi.",
             Retour.NonEnvoye=>"AMD indique que le rapport n’a pas été envoyé. Renvoi automatique bloqué.",
             Retour.Refuse=>"L’outil AMD signale un échec. Aucun renvoi automatique.",
@@ -40,6 +51,9 @@ namespace AmdBugReporter
             if(string.IsNullOrWhiteSpace(texte) || texte.Length>4096)return Retour.Inconnu;
             string s=Regex.Replace(texte.ToLowerInvariant().Normalize(NormalizationForm.FormD),@"\p{Mn}","");
             s=Regex.Replace(s,@"[^a-z0-9]+"," ").Trim();
+            if(Regex.IsMatch(s,@"^ce champs? est obligatoire$|^this field is required$"))return Retour.Saisie;
+            if(Regex.IsMatch(s,@"^envoi de votre rapport de bug$|^recuperation des informations sur le systeme( ceci peut prendre un moment)?$"))return Retour.Traitement;
+            if(s=="veuillez verifier votre connexion internet et reessayer")return Retour.Refuse;
             if(Regex.IsMatch(s,@"\b(pas (encore |pu )?ete (envoye|soumis|transmis)|non envoye|not (yet )?(been )?(sent|submitted|received)|hasn t (yet )?been (sent|submitted)|wasn t (sent|submitted))\b"))return Retour.NonEnvoye;
             if(Regex.IsMatch(s,@"\b(impossible d (envoyer|expedier)|impossible de (soumettre|transmettre|se connecter)|pas pu (envoyer|soumettre|transmettre)|echec (de |du |l )?(l )?(envoi|transfert|telechargement)|erreur (lors|de connexion|d envoi|reseau|s est produite)|failed to (send|submit|upload)|could not (be )?(sent|submitted|send|submit|upload)|unable to (submit|send|upload|connect)|submission failed|upload failed|rejected|refuse par amd|delivery timed out|network error|error (while|sending|submitting))\b"))return Retour.Refuse;
             if(Regex.IsMatch(s,@"\b(champs? (requis|invalide|obligatoire|manquant)s?|veuillez (corriger|verifier les champs|remplir les champs)|required fields?|please (correct|fill in all|complete all))\b"))return Retour.Saisie;
@@ -47,6 +61,8 @@ namespace AmdBugReporter
             // Une consigne, une condition ou une négation ne vaut jamais accusé de réception.
             if(texte.Contains("?") || Regex.IsMatch(s,@"\b(si|lorsque|fois que|quand|if|when|once|not|never|pas|jamais|aucun|aucune|sans|echec|failed|error|erreur|unsuccessful|unable|cannot|couldn t|didn t|hasn t|wasn t|no report|not yet)\b"))return Retour.Inconnu;
             if(Regex.IsMatch(s,@"\b(previous|prior|last|yesterday|earlier|old|ancien|precedent|hier|auparavant|exemple|example|simulation|demo)\b"))return Retour.Inconnu;
+            if(s=="les details de votre probleme ont ete transmis a amd pour etre etudies" ||
+               s=="merci d avoir envoye votre rapport de bug")return Retour.Reussi;
             if(Regex.IsMatch(s,@"^(merci )?(votre |le )rapport (de (bug|bogue|probleme|diagnostic) )?a (bien )?ete (envoye|soumis|transmis)( merci( pour votre (aide|participation))?)?$"))return Retour.Reussi;
             if(Regex.IsMatch(s,@"^((votre |le )?rapport (de (bug|probleme|bogue|diagnostic|plantage) )?a (bien |correctement )?ete (bien |correctement |avec succes )?(envoye|transmis|soumis) (a amd|avec succes)|rapport (de (bug|bogue|probleme) )?(envoye|soumis|transmis) avec succes|nous avons (bien )?recu votre rapport|amd a (bien )?recu votre rapport)$") ||
                Regex.IsMatch(s,@"^((your |the )?(bug )?report (has been |was )?(successfully (sent|submitted|uploaded)|(sent|submitted|uploaded) (to amd|successfully))|successfully (sent|submitted|uploaded) (your |the )?(bug )?report|we (have |ve )?(successfully )?received your (bug )?report|amd (has )?received your (bug )?report)$") ||
@@ -74,6 +90,13 @@ namespace AmdBugReporter
             new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Text),
             new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Window),
             new PropertyCondition(AutomationElement.AutomationIdProperty,"m_lblCDContentText"));
+        static Retour EtatFenetre(AutomationElement.AutomationElementInformation a)
+        {
+            // The official tool embeds its progress page as a nested WinForms
+            // window. Its readout is an edit control, never proof of delivery.
+            if(a.ControlType==ControlType.Window && a.Name=="SendingReportForm")return Retour.Traitement;
+            return Classer(a.Name);
+        }
         public static Retour Lire(int pid,IntPtr principale,out IntPtr reponse)
         {
             reponse=IntPtr.Zero;
@@ -97,7 +120,7 @@ namespace AmdBugReporter
                     var a=e.Current;
                     if(a.ProcessId!=pid || a.ControlType==ControlType.Edit || a.ControlType==ControlType.Button)continue;
                     if(a.NativeWindowHandle!=0 ? !IsWindowVisible(new IntPtr(a.NativeWindowHandle)) : a.IsOffscreen)continue;
-                    var r=Classer(a.Name);
+                    var r=EtatFenetre(a);
                     if(Etat(r)==Statut.Echec){reponse=h;return r;}
                     if(r==Retour.Reussi || (r==Retour.Traitement && bilan!=Retour.Reussi)){reponse=h;bilan=r;}
                 }
@@ -137,6 +160,7 @@ namespace AmdBugReporter
                 }catch{return false;}
             },CancellationToken.None,TaskCreationOptions.LongRunning,TaskScheduler.Default);
             var resultat=Retour.Inconnu;
+            var fin=limite;
             var fenetreAbsente=TimeSpan.Zero;
             do
             {
@@ -156,6 +180,10 @@ namespace AmdBugReporter
                             if(sw.Elapsed-fenetreAbsente>TimeSpan.FromSeconds(2))return Retour.Ferme;
                         } else fenetreAbsente=TimeSpan.Zero;
                         if(r!=Retour.Inconnu)resultat=r;
+                        // The Windows consent dialog can stay open longer than the
+                        // initial timeout. Extend observation only, never the action.
+                        if(r==Retour.Traitement && limite==TimeSpan.FromSeconds(110))
+                            fin=TimeSpan.FromMinutes(6);
                     }
                 }
                 catch(ElementNotAvailableException){}
@@ -165,7 +193,7 @@ namespace AmdBugReporter
                 // Même si Windows signale une erreur après l'invocation, AMD peut encore répondre.
                 if(action.IsCompleted && !action.Result && Volatile.Read(ref lance)==0)return Retour.ActionIncertaine;
                 Thread.Sleep(180);
-            }while(sw.Elapsed<limite);
+            }while(sw.Elapsed<fin);
             if(!IsWindow(principale) && resultat==Retour.Inconnu)return Retour.Ferme;
             if(action.IsCompleted && !action.Result && resultat==Retour.Inconnu)return Retour.ActionIncertaine;
             return resultat;

@@ -158,6 +158,10 @@ internal static class AutoTests
         var suivi=new[]{ancien.Id+"   heure   source","Réception non confirmée.","AMD indique que le rapport groupé n’a pas encore été envoyé. Renvoi automatique bloqué."};
         index.LireSuivi(suivi);
         Ok(index.Etat(ancien)==Statut.AVerifier,"statut du lot non envoyé");
+        index.LireSuivi(new[]{panneau.Rapports[1].Id+"   heure   source"}.Concat(suivi));
+        var individuel=new Rapport{Id=ancien.Id,Etat=Statut.Confirme,Tentative=t};
+        Ok(!index.Groupe(individuel) && index.Etat(individuel)==Statut.Confirme &&
+            index.Etat(panneau.Rapports[1])==Statut.AVerifier,"confirmation individuelle distincte du lot");
         index.LireSuivi(suivi.Concat(new[]{"Réception non confirmée."}));
         Ok(index.Etat(ancien)==Statut.Demande,"aucune réutilisation d’un ancien statut de lot");
         index.LireSuivi(suivi.Concat(new[]{"Le formulaire AMD a confirmé l’envoi du rapport groupé."}));
@@ -169,8 +173,23 @@ internal static class AutoTests
         Ok(Accuse.Classer("Votre rapport de problème n’a pas encore été envoyé à AMD.\r\nVoulez-vous quitter ?")==Retour.NonEnvoye,"dialogue de sortie");
         Ok(Accuse.Classer("Impossible d’envoyer votre rapport. Rapport envoyé avec succès.")==Retour.Refuse,"refus prioritaire");
         Ok(Accuse.Etat(Retour.Ferme)==Statut.Demande,"une fermeture ne confirme rien");
+        var sansReponse=new Rapport{Tentative=t,CodeNote="prepare"};
+        Accuse.Consigner(sansReponse,Retour.BrouillonOuvert);
+        Ok(sansReponse.Etat==Statut.Demande && !sansReponse.PeutPreRemplir && Langue.Bilan(sansReponse)==Langue.T("draftOpen"),"brouillon ouvert, bloqué et non confirmé");
+        Accuse.Consigner(sansReponse,Retour.NonEnvoye);
+        Ok(sansReponse.Etat==Statut.Echec && sansReponse.Tentative==t && Langue.Bilan(sansReponse)==Langue.T("notSent"),"non-envoi explicite sans effacer le verrou");
+        Accuse.Consigner(sansReponse,Retour.Reussi);
+        Ok(sansReponse.Etat==Statut.Confirme && Langue.Bilan(sansReponse)==Langue.T("confirmedNote"),"accusé explicite remplace la préparation");
         Ok(Accuse.Classer("Votre rapport a été envoyé. Merci pour votre aide !")==Retour.Reussi,"confirmation explicite sans mention de la destination");
         Ok(Accuse.Classer("No report successfully submitted.")!=Retour.Reussi,"pas de faux succès anglais");
+        Ok(Accuse.Classer("Ce champs est obligatoire.")==Retour.Saisie,"libellé tel qu’affiché par AMD");
+        Ok(Accuse.Classer("Envoi de votre rapport de bug.")==Retour.Traitement,"titre de progression AMD");
+        Ok(Accuse.Classer("Récupération des informations sur le système.")==Retour.Traitement,"collecte ne vaut pas réception");
+        Ok(Accuse.Classer("Veuillez vérifier votre connexion internet et réessayer.")==Retour.Refuse,"erreur réseau explicite");
+        Ok(Accuse.Classer("Merci d’avoir envoyé votre rapport de bug.")==Retour.Reussi,"fin d’envoi AMD");
+        Ok(Accuse.Classer("Les détails de votre problème ont été transmis à AMD pour être étudiés.")==Retour.Reussi,"transmission AMD");
+        Ok(Accuse.Classer("Merci d’avoir envoyé votre rapport de bug ?")!=Retour.Reussi,"pas de confirmation interrogative");
+        Ok(Accuse.Classer("Votre dernier rapport n’a pas été envoyé correctement. Voulez-vous essayer de l’envoyer à nouveau ?")==Retour.NonEnvoye,"aucun renvoi depuis un ancien échec");
         var reg=Registre.Neuf(t.AddSeconds(-1),true);
         var original=Wer("141");
         var copie=Wer("141");
@@ -228,6 +247,17 @@ internal static class AutoTests
         fin.Integrer(new[]{TraceDe(svc)},m,svc.Date);
         Ok(fin.Rapports.Any(j=>j.Signaux.Contains(TraceDe(svc).Cle) && j.Etat==Statut.Local)
             && fin.Suivant(t.AddMinutes(5))==null,"complément local après tentative");
+        Ok(!fin.Rapports.Any(j=>j.PeutPreRemplir),"un signal tardif ne permet pas de recréer le brouillon");
+        var piloteTest=new Rapport{Carte="GPU",Pilote=""};
+        var configuration=new Machine{Radeon=true,Carte="GPU",Pilote=""};
+        Ok(!piloteTest.PiloteVerifie(configuration),"deux versions vides ne confirment pas le pilote");
+        configuration.Pilote=piloteTest.Pilote="1.0";
+        Ok(piloteTest.PiloteVerifie(configuration),"carte et version concordantes");
+        configuration.Radeon=false;
+        Ok(!piloteTest.PiloteVerifie(configuration),"pas de pilote Radeon actif");
+        configuration.Radeon=true;
+        configuration.Carte=piloteTest.Carte="";
+        Ok(!piloteTest.PiloteVerifie(configuration),"deux noms de cartes vides ne suffisent pas");
         var stop=Registre.Neuf(t.AddSeconds(-1),true);
         var stop2=Wer("119");stop2.Date=t.AddMinutes(5);stop2.Champs["EventName"]="BlueScreen";
         stop2.Champs["AttachedFiles"]=z.Champs["AttachedFiles"]=@"Z:\Samples\051524-12345-01.dmp";
@@ -281,6 +311,29 @@ internal static class AutoTests
         } finally {
             foreach(var fichier in Directory.GetFiles(bac))File.Delete(fichier);
             Directory.Delete(bac);
+        }
+        var choixFr=new[]{"Autre","Erreur d’installation / de désinstallation","Crash / Suspension / Écran bleu",
+            "Fonctionnalité du logiciel incorrecte","Le jeu ne se charge pas / Erreur d’application"};
+        var choixEn=new[]{"Other","Installation / Uninstallation Error","Crash / Hang / Blue screen",
+            "Incorrect Software Functionality","Game Fails to Launch / Application Error"};
+        foreach(var cas in new[]{
+            ("video","LiveKernelEvent 0x141",Modele.Delai,2),("video","Display 4101",Modele.Recuperation,2),
+            ("arret","BlueScreen 0x116",Modele.Arret,2),("app","Application Hang 1002",Modele.Blocage,2),
+            ("app","WER APPCRASH",Modele.Application,4),("amd","Service Control Manager 7031",Modele.Service,3),
+            ("ecran","LiveKernelEvent 0x1A8",Modele.Ecran,2),("installation","Kernel-PnP 411",Modele.Installation,1),
+            ("dxg","LiveKernelEvent 0x193",Modele.Diagnostic,0)}){
+            var incident=new Rapport{Quand=t,Etat=Statut.Historique,Familles={cas.Item1},Sources={cas.Item2}};
+            var fiche=incident.Composer();
+            Ok(incident.PeutPreRemplir && fiche.Modele==cas.Item3 && fiche.Description.Contains(cas.Item2) &&
+                fiche.Etapes.Contains(Langue.T("unknownApp")),"modèle "+cas.Item3);
+            foreach(var options in new[]{choixFr,choixEn})Ok(Champs.ChoisirSymptome(fiche.Modele,options)==cas.Item4,"libellé "+cas.Item3);
+            incident.Tentative=t;
+            Ok(!incident.PeutPreRemplir,"pas de nouvelle tentative "+cas.Item3);
+        }
+        foreach(var invalides in new[]{new[]{"Crash / A","Crash / B"},new[]{"Unknown"}}){
+            bool rejet=false;
+            try{Champs.ChoisirSymptome(Modele.Arret,invalides);}catch(InvalidOperationException){rejet=true;}
+            Ok(rejet,"libellé ambigu ou manquant");
         }
         BancConfirmation.Executer(Ok);
         Console.WriteLine("OK • "+nb+" contrôles locaux réussis");

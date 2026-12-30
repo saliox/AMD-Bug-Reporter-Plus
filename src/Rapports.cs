@@ -37,12 +37,33 @@ namespace AmdBugReporter
             if(t.Exception!="")Exception=t.Exception;
             Eligible|=t.Eligible;
         }
+        internal Modele ModeleRadeon {
+            get {
+                if(Familles.Contains("arret"))return Modele.Arret;
+                if(Familles.Contains("video"))return Sources.Contains("Display 4101")?Modele.Recuperation:Modele.Delai;
+                if(Familles.Contains("app"))return Sources.Any(s=>s.IndexOf("hang",StringComparison.OrdinalIgnoreCase)>=0)
+                    ?Modele.Blocage:Modele.Application;
+                if(Familles.Contains("ecran"))return Modele.Ecran;
+                if(Familles.Contains("installation"))return Modele.Installation;
+                if(Familles.Contains("amd") && Sources.Any(s=>s.StartsWith("Service Control Manager")))return Modele.Service;
+                return Modele.Diagnostic;
+            }
+        }
+        internal bool PiloteVerifie(Machine m)=>m.Radeon && !string.IsNullOrWhiteSpace(Carte) &&
+            !string.IsNullOrWhiteSpace(Pilote) && Carte==m.Carte && Pilote==m.Pilote;
+        internal bool PeutPreRemplir=>Tentative==default && (Etat is Statut.Local or Statut.Historique or Statut.AVerifier)
+            && CodeNote!="duplicate" && !(CodeNote=="localNote" && string.IsNullOrEmpty(Note))
+            && Familles.Any(f=>f is "arret" or "video" or "app" or "amd" or "dxg" or "ecran" ||
+                f=="installation" && Sources.Contains("Kernel-PnP 411"))
+            && !Familles.Any(f=>f is "chipset" or "ryzen" or "materiel" or "processeur");
         internal Brouillon Composer()
         {
             var quand=Quand.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss zzz",CultureInfo.InvariantCulture);
-            string contexte=Application!=""?Application:Jeu!=""?Jeu:"Windows ("+Langue.T("unknownApp")+")";
-            string description=Langue.Titre(this)+". "+string.Join(" + ",Sources.Take(4))+". "+quand+".";
-            var infos=new List<string>();
+            string contexte=Application!=""?Application:Jeu!=""?Jeu:"Windows";
+            string description=Langue.Titre(this)+". "+string.Join(" + ",Sources.Take(4))+".";
+            var infos=new List<string>{quand};
+            if(ModeleRadeon==Modele.Recuperation && !description.StartsWith(Langue.T("recovered")))infos.Add(Langue.T("recovered"));
+            if(ModeleRadeon==Modele.Delai && Sources.Contains("LiveKernelEvent 0x141"))infos.Add(Langue.T("gpuInfo"));
             if(Application!="")infos.Add(Langue.T("app")+" · "+Application);
             else if(Jeu!="")infos.Add(Langue.T("foreground",Jeu)+". "+Langue.T("unclear"));
             else infos.Add(Langue.T("unknownApp"));
@@ -51,7 +72,7 @@ namespace AmdBugReporter
             if(Carte!="")infos.Add(Carte+" · "+Langue.T("driver")+" "+Pilote+" · "+Windows);
             infos.Add(Langue.T("reportEnd"));
             string etapes=string.Join(" / ",infos);
-            return new Brouillon{Jeu=contexte,Description=description,Etapes=etapes,DiagnosticSeul=Priorite==60 || !Eligible};
+            return new Brouillon{Jeu=contexte,Description=description,Etapes=etapes,Modele=ModeleRadeon};
         }
     }
 

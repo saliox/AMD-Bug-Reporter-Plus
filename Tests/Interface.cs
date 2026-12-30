@@ -47,6 +47,12 @@ internal static class Interface
                 var liste=controles.OfType<ListBox>().Single();
                 var filtre=controles.OfType<ComboBox>().Single();
                 verifier(liste.Items.Count==5 && barre.Checked && vue.ShowInTaskbar,"tableau initial");
+                var prepare=controles.OfType<Button>().Single(x=>x.Name=="formulaire");
+                Rapport demande=null;
+                vue.Ouvrir+=r=>demande=r;
+                prepare.PerformClick();
+                verifier(prepare.Text==Langue.T("prefill") && demande==liste.SelectedItem && demande.Etat==Statut.Local &&
+                    !registre.Automatique && demande.Tentative==default,"préremplissage sans envoi");
                 verifier(controles.OfType<CheckBox>().Count(x=>x.Checked)==1,"envoi et lancement désactivés");
                 void Capture(Form fenetre,string fichier){
                     if(!captures)return;
@@ -73,6 +79,8 @@ internal static class Interface
                 verifier(!vue.Visible,"fenêtre masquée près de l’horloge");
                 Montrer();
                 filtre.SelectedIndex=6;
+                prepare.PerformClick();
+                verifier(demande==null && prepare.Text==Langue.T("amd"),"pas de formulaire Radeon pour le chipset");
                 verifier(liste.Items.Count==1 && ((Rapport)liste.SelectedItem).Familles.Contains("chipset"),"filtre CPU et chipset");
                 Capture(vue,"diagnostic");
                 barre.Checked=true;Application.DoEvents();

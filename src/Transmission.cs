@@ -43,12 +43,12 @@ namespace AmdBugReporter
             return true;
         }
 
-        public static Process Preparer(Brouillon b,DateTime depuis)
+        public static Process Preparer(Brouillon b,DateTime depuis,bool manuel=false)
         {
             var p=OutilAmd.Ouvrir();
             try
             {
-                if(p.StartTime.ToUniversalTime()<depuis.AddMinutes(-3))
+                if(!manuel && p.StartTime.ToUniversalTime()<depuis.AddMinutes(-3))
                     throw new FormulaireOccupe();
                 // Le lanceur officiel peut publier une fenêtre transitoire avant le formulaire.
                 var attente=Stopwatch.StartNew();

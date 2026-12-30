@@ -28,6 +28,10 @@ On a system with multiple GPU brands, a generic graphics error is insufficient. 
 
 ## When evidence arrives late
 
+On Windows, the application picker is a search field. AMD Bug Reporter+ selects **Other Application** and verifies the separate name field before submitting. If the driver cannot be verified, automatic submission stops. A manual draft can still be reviewed. Windows may require approval on the secure desktop.
+
+AMD Bug Reporter+ watches the submission window for up to six minutes when it detects processing. If the wait ends without an explicit confirmation, check AMD's window. The lock stays in place even after a restart.
+
 Reports waiting in a pre-1.5.2 queue stay on this PC after upgrading. Your previous choice for new reports is kept. Pausing permanently removes queued reports from automatic submission. After you resume, new events cannot reactivate those reports. A later Windows record can move a queued incident to local review if it predates your consent. If Windows supplies only a minute timestamp, the app uses the beginning of that minute.
 
 A repeated blue screen with the same stop code and precise minidump name counts only once while its identifier is retained. Without a common identifier, different publications can still be hard to correlate. A new signal close to an attempted report is recorded separately for local review. The 200-item history limit does not remove pending work.

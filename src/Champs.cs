@@ -15,10 +15,14 @@ namespace AmdBugReporter
         readonly int pid;
         readonly IntPtr fen;
         readonly Dictionary<string,IntPtr> ctrls=new();
-        public Champs(Process p)
+        public Champs(Process p):this(p.Id,p.MainWindowHandle){}
+#if TESTS
+        internal Champs(IntPtr maquette):this(Process.GetCurrentProcess().Id,maquette){}
+#endif
+        Champs(int id,IntPtr handle)
         {
-            pid=p.Id;
-            fen=p.MainWindowHandle;
+            pid=id;
+            fen=handle;
             var root=AutomationElement.FromHandle(fen);
             if(root.Current.ProcessId!=pid || root.Current.Name!="AMD Bug Report Tool")
                 throw new InvalidOperationException("Titre du formulaire AMD non reconnu.");
@@ -27,9 +31,12 @@ namespace AmdBugReporter
                 var a=e.Current;
                 if(a.ProcessId!=pid || a.NativeWindowHandle==0 || string.IsNullOrEmpty(a.AutomationId)) continue;
                 if(a.AutomationId=="comboBoxAffectedApplication"){
+                    ctrls.Add("selecteur",new IntPtr(a.NativeWindowHandle));
                     var app=e.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit));
                     if(app.Count==1) ctrls.Add("jeu",new IntPtr(app[0].Current.NativeWindowHandle));
                 }
+                if(a.AutomationId=="textBoxAffectedApps" && a.ControlType==ControlType.Edit)
+                    ctrls.Add("textBoxAffectedApps",new IntPtr(a.NativeWindowHandle));
                 if(new[]{"btnRestartSend","btnCloseNoSend","checkBoxAMDSoftware","m_chkAMDRyzenMaster","checkBoxChipset","checkBoxAMDSmartAccessMemory","checkboxDIME","checkBoxSmartShiftMax","textBoxDescription","textBoxSteps","m_txtURLText","textBoxEmail","customComboBoxSymptomsBox","DriverRegressionBox","checkBoxDataCopy","customComboBoxPowerSupplyWattage","m_lblBRTText"}.Contains(a.AutomationId))
                     ctrls.Add(a.AutomationId,new IntPtr(a.NativeWindowHandle));
             }

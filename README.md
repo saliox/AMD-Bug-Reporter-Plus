@@ -24,6 +24,10 @@ AMD Bug Reporter+ finds the errors your system recorded, groups related entries 
 
 Choose an incident and select **Copy report**. Closing the window keeps monitoring active by default. Click the tray icon or **☰** to pause, resume or quit.
 
+On Windows, select **Prefill AMD form** on a supported Radeon incident to prepare a draft in AMD’s tool. It fills in what Windows recorded and flags missing details. Review the driver history and add anything you remember before sending. Prefilling alone never submits the report.
+
 **Reports stay local by default.** On Windows, you can opt into automatic reporting through AMD’s tool. On Linux, you decide what to paste into the public AMDGPU tracker.
+
+Windows may ask you to approve AMD’s tool before it can send a report. A report is marked **Confirmed** only when AMD’s tool explicitly acknowledges it.
 
 [What’s new](CHANGELOG.md) · [Report an app bug](https://github.com/saliox/AMD-Bug-Reporter-Plus/issues/new?template=bug.yml) · [Privacy and updates](docs/audit.md) · [License](LICENSE)

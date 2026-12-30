@@ -73,11 +73,25 @@ namespace AmdBugReporter
                 else p.Dispose();
             }
         }
+        // The signed launcher can outlive the form and have its own window.
+        // Ignore it only when a single, separately signed form is identifiable.
+        static Process Fenetre(bool initial)
+        {
+            var tous=Instances().ToArray();
+            Process retenu=null;
+            try{
+                var forms=tous.Where(p=>p.ProcessName=="AMDBugReportForm").ToArray();
+                if(forms.Length>1)throw new FormulaireOccupe();
+                if(forms.Length==1)retenu=forms[0];
+                else if(initial && tous.Length==1 && tous[0].MainWindowTitle=="AMD Bug Report Tool")retenu=tous[0];
+                else if(initial && tous.Length>0)throw new FormulaireOccupe();
+                return retenu;
+            }finally{foreach(var p in tous)if(p!=retenu)p.Dispose();}
+        }
         public static Process Ouvrir(int delai=24000)
         {
-            var avant=Instances().ToArray();
-            if(avant.Length>1) throw new InvalidOperationException("Plusieurs fenêtres AMD sont ouvertes.");
-            if(avant.Length==1) return avant[0];
+            var avant=Fenetre(true);
+            if(avant!=null)return avant;
             var fichier=Chemin() ?? throw new InvalidOperationException("Outil AMD signé introuvable.");
             var launch=new ProcessStartInfo(fichier){WorkingDirectory=Path.GetDirectoryName(fichier),UseShellExecute=false};
             using(var exe=Process.Start(launch))
@@ -86,10 +100,8 @@ namespace AmdBugReporter
                 while(sw.ElapsedMilliseconds<delai)
                 {
                     Thread.Sleep(500);
-                    var applis=Instances().ToArray();
-                    if(applis.Length==1 && applis[0].ProcessName=="AMDBugReportForm") return applis[0];
-                    if(applis.Length>1) throw new InvalidOperationException("Plusieurs fenêtres AMD sont ouvertes.");
-                    foreach(var proc in applis) proc.Dispose();
+                    var formulaire=Fenetre(false);
+                    if(formulaire!=null)return formulaire;
                 }
             }
             throw new InvalidOperationException("Formulaire AMD signé non détecté dans le délai prévu.");

@@ -22,7 +22,7 @@ using static AmdBugReporter.Langue;
 #endif
 [assembly: AssemblyMetadata("Licence","Licence AMD Bug Reporter+ de diffusion gratuite 1.0")]
 [assembly: AssemblyDescription("Surveillance des incidents AMD et signalement des incidents graphiques Radeon")]
-[assembly: AssemblyVersion("1.5.2.0")]
+[assembly: AssemblyVersion("1.5.3.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace AmdBugReporter
@@ -287,12 +287,27 @@ namespace AmdBugReporter
             catch{MessageBox.Show(vue,T("settingsFail"),Langue.Produit);}
             Actualiser();
         }
-        async void Ouvrir()
+        async void Ouvrir(Rapport selection)
         {
-            if(occupe)return;
+            if(occupe){Notifier(T("operationBusy"));return;}
             occupe=true;
-            try{using var p=await Task.Run(()=>OutilAmd.Ouvrir());}
-            catch(Exception){if(!arret)MessageBox.Show(vue,T("unavailable"),"AMD Bug Report Tool");}
+            try{
+                if(selection==null){
+                    using var outil=await Task.Run(()=>OutilAmd.Ouvrir());
+                    return;
+                }
+                if(!etat.Rapports.Contains(selection) || !selection.PeutPreRemplir)return;
+                if(disque.DejaTente(selection) || vue.Reperes.Groupe(selection) && vue.Reperes.Etat(selection)!=Statut.AVerifier){
+                    MessageBox.Show(vue,T("duplicate"),Langue.Produit);return;
+                }
+                var b=selection.Composer();
+                var appareil=await Task.Run(Machine.Lire);
+                if(arret || quitterApres)return;
+                b.PiloteAConfirmer=!selection.PiloteVerifie(appareil);
+                using var p=await Task.Run(()=>Transmission.Preparer(b,DateTime.UtcNow,true));
+                if(!arret && b.PiloteAConfirmer)Notifier(T("formCheck"));
+            }
+            catch(Exception){if(!arret)MessageBox.Show(vue,T(selection==null?"unavailable":"prefillFail"),"AMD Bug Report Tool");}
             finally{occupe=false;if(quitterApres)Fermer();}
         }
         async void Battement(object sender,EventArgs args)
@@ -369,7 +384,7 @@ namespace AmdBugReporter
             {
                 if(disque.DejaTente(r))throw new DejaReserve();
                 var appareil=await Task.Run(Machine.Lire);
-                if(!appareil.Radeon || r.Carte!=appareil.Carte || r.Pilote!=appareil.Pilote)
+                if(!r.PiloteVerifie(appareil))
                 {
                     etat.Reporter(r,DateTime.UtcNow,"La carte ou le pilote a changé depuis l’incident.",false);return;
                 }
@@ -387,8 +402,7 @@ namespace AmdBugReporter
                     }));
                 },()=>(bool)vue.Invoke((Func<bool>)(()=>!arret && !panne && etat.PeutConfier(r)))));
                 if(arret)return;
-                r.Etat=Accuse.Etat(resultat);
-                r.Note=Accuse.Note(resultat);
+                Accuse.Consigner(r,resultat);
 #endif
             }
             catch(Exception e)
