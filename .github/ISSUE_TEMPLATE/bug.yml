@@ -1,0 +1,28 @@
+name: Report a bug
+description: Tell us what went wrong in Sentinelle.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This form is public. Please leave out your crash reports, logs, personal details and device identifiers.
+        To report a Radeon driver crash to AMD, choose **Open AMD tool** in Sentinelle.
+  - type: input
+    id: version
+    attributes:
+      label: Sentinelle version
+      description: Open “What’s new?” to find your version.
+      placeholder: "1.4.0"
+  - type: textarea
+    id: steps
+    attributes:
+      label: What were you doing?
+      description: List the steps that led to the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened?
+      description: Describe what you saw and what you expected instead.
+    validations:
+      required: true

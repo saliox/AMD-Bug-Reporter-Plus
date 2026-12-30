@@ -69,39 +69,27 @@ namespace Sentinelle
         }
         public string Contexte(Rapport r,List<Rapport> rapports)
         {
-            if(r==null)return "Les prochaines anomalies graphiques apparaîtront ici.";
-            if(r.Familles.Contains("processeur"))return "Windows a signalé un événement matériel sur un processeur AMD. La cause peut aussi concerner un autre composant.";
-            if(r.Familles.Contains("materiel"))return "Un composant AMD figure dans l’événement PCI Express. L’origine exacte reste inconnue.";
-            if(r.Familles.Contains("chipset"))return "Windows mentionne un composant du chipset AMD. Consulte le journal d’installation ou du service avant de signaler le problème.";
-            if(r.Familles.Contains("installation"))return "Windows signale un problème d’installation ou de démarrage d’un composant AMD. Vérifie le produit concerné.";
-            if(r.Familles.Contains("ryzen"))return "Cet incident concerne le logiciel Ryzen Master. Il ne prouve pas une défaillance du processeur.";
-            if(r.Familles.Contains("inconnu"))return "Un pilote AMD est mentionné. Ce code ne permet pas de choisir automatiquement une catégorie fiable.";
-            if(r.Sources.Contains("LiveKernelEvent 0x142"))return "Windows a limité l’accès d’une application au processeur graphique après un délai de réponse.";
-            if(r.Sources.Contains("LiveKernelEvent 0x1B0"))return "Le sous-système graphique a créé un diagnostic après une défaillance du pilote vidéo.";
+            if(r==null)return Langue.T("next");
             var infos=new List<string>();
             if(r.Application!="")infos.Add(r.Application);
-            else if(r.Jeu!="")infos.Add(r.Jeu+" au premier plan");
+            else if(r.Jeu!="")infos.Add(Langue.T("foreground",r.Jeu));
             if(r.Module!="")infos.Add(r.Module);
             if(r.Exception!="")infos.Add(r.Exception);
-            if(infos.Count>0)return string.Join("   ·   ",infos)+". Cause non établie.";
-            if(r.Familles.Contains("dxg"))return "Windows a produit un diagnostic DirectX. Le code seul ne permet pas de conclure à un crash AMD.";
-            if(Delai(r)){
-                int n=rapports.Count(Delai);
-                int groupes=Periodes(rapports);
+            if(r.Familles.Any(f=>f is "ryzen" or "chipset" or "installation"))infos.Add(Langue.T("checkProduct"));
+            else if(r.Familles.Any(f=>f is "processeur" or "materiel"))infos.Add(Langue.Court(r)+" · "+Langue.T("cause"));
+            else if(r.Familles.Contains("ecran")){
+                if(Hdr.Any(t=>Math.Abs((t-r.Quand).TotalSeconds)<=60))infos.Add("HDR ± 1 min");
+                if(Redemarrages.Any(t=>t>=r.Quand && (t-r.Quand).TotalSeconds<=180))infos.Add(Langue.T("restart"));
+                infos.Add(Langue.T(infos.Count>0?"unclear":"diagInfo"));
+            } else if(r.Familles.Any(f=>f is "dxg" or "inconnu"))infos.Add(Langue.T("diagInfo"));
+            else if(Delai(r) && infos.Count==0){
+                int n=rapports.Count(Delai),groupes=Periodes(rapports);
                 if(rapports.Any(x=>x!=r && Delai(x) && Math.Abs((x.Quand-r.Quand).TotalSeconds)<=90))
-                    return "Autre délai GPU à moins de 90 secondes. Les deux traces peuvent décrire le même blocage.";
-                if(n>1 && groupes<n)return n+" délais GPU sur "+groupes+" période"+(groupes>1?"s":"")+" dans l’historique. Les traces rapprochées ne prouvent pas des pannes distinctes.";
-                return "Windows a détecté un moteur graphique trop lent à répondre. La cause exacte reste inconnue.";
-            }
-            if(r.Familles.Contains("ecran")){
-                bool hdr=Hdr.Any(t=>Math.Abs((t-r.Quand).TotalSeconds)<=60);
-                bool reboot=Redemarrages.Any(t=>t>=r.Quand && (t-r.Quand).TotalSeconds<=180);
-                if(hdr && reboot)return "Notification HDR à moins d’une minute et redémarrage inattendu dans les 3 minutes. Lien non établi.";
-                if(hdr)return "Windows a signalé la disponibilité du HDR à moins d’une minute. Aucun lien de cause à effet établi.";
-                if(reboot)return "Un redémarrage inattendu a suivi dans les 3 minutes. La cause reste indéterminée.";
-                return "Les codes d’écran noir peuvent provenir d’un diagnostic manuel. Ils ne suffisent pas à confirmer un plantage.";
-            }
-            return "Application inconnue. Ce signal ne suffit pas à identifier la cause exacte.";
+                    return Langue.T("near");
+                if(n>1 && groupes<n)return Langue.T("periods",n,groupes);
+                return Langue.T("gpuInfo")+" "+Langue.T("cause");
+            } else infos.Add(Langue.T("cause"));
+            return string.Join("   ·   ",infos);
         }
     }
 }

@@ -41,3 +41,15 @@ obj/
 Recapitulatif.cs
 EtatAmd.cs
 Validation.cs
+!/lang/
+/lang/*
+!/lang/*.txt
+!/CHANGELOG.md
+!/.github/
+!/.github/ISSUE_TEMPLATE/
+!/.github/ISSUE_TEMPLATE/bug.yml
+!/docs/news.png
+!/docs/feedback.png
+!/Tests/Langues.cs
+!/Tests/MisesAJour.cs
+!/Signer.ps1

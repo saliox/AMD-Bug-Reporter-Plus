@@ -1,49 +1,47 @@
-# Vérifications de Sentinelle 1.3.0
+# What Sentinelle can tell you
 
-Cette version a passé **225 contrôles locaux** sous Windows x64, dont 10 contrôles sur la fenêtre et 215 sur la logique du programme et les dialogues de test. Les événements et les échanges simulés ne contiennent aucun rapport d’utilisateur.
+A Windows event can show that a graphics engine stopped responding. It rarely tells you why. Sentinelle groups related events and shows the evidence it found. If a hard freeze leaves no record, there may be nothing to show.
 
-## Ce qui a changé
+## Which incidents appear?
 
-| Point vérifié | Comportement retenu |
+| What happened | Evidence Sentinelle looks for |
 | --- | --- |
-| Changement de consentement | Un ancien incident local ne peut plus absorber un incident survenu après l’activation. Un dernier contrôle précède l’action sur le bouton d’envoi. |
-| Plusieurs cartes graphiques | Une erreur vidéo indéterminée est écartée sur une configuration mixte. Les traces identifiant un pilote graphique concurrent sont écartées. |
-| Diagnostics rapprochés | Les diagnostics réservés au suivi local restent séparés des rapports admissibles. Deux fichiers distincts créés dans la même minute restent distinguables. |
-| Réédition par Windows | L’identifiant WER et, quand il est disponible, le nom daté du fichier de diagnostic sont rapprochés. Une réservation conservée sur disque bloque une deuxième tentative. |
-| Réponse du formulaire | Le suivi observe aussi les dialogues séparés. Un refus, une fermeture, une ancienne confirmation ou un remerciement seul ne valident pas un nouvel envoi. |
-| Fenêtre | Les tests couvrent la barre des tâches, la restauration, le masquage, les filtres, une liste vide et la mémorisation du choix. |
+| A Radeon driver timed out or recovered | LiveKernelEvent 0x117, 0x141, 0x142, 0x187 or 0x1B0 in a Radeon context, or Display 4101 naming a Radeon driver |
+| A program crashed or stopped responding | Application Error 1000, Application Hang 1002 or Windows Error Reporting 1001 with a recognized AMD app or module |
+| Windows stopped unexpectedly | A graphics-related stop code with enough evidence to associate it with Radeon |
+| A black screen or graphics diagnostic was recorded | Codes 0x193, 0x1A8, 0x1B8 or 0x21C8, or another diagnostic naming an AMD driver |
+| Windows reported a hardware error | Specific WHEA 17, 18 or 19 events involving an AMD PCI Express device or processor |
+| A service, installation or device failed | Selected AMD services, MsiInstaller 11708 for an AMD product or Kernel-PnP 411 for an AMD display device |
 
-## Périmètre du détecteur
+On a system with multiple GPU brands, a generic graphics error is insufficient. A sudden shutdown alone is also insufficient. A game crash with no evidence of an AMD component is ignored.
 
-| Source | Condition |
-| --- | --- |
-| Windows Error Reporting 1001, LiveKernelEvent | 0x117, 0x141, 0x142, 0x187 et 0x1B0 avec contexte Radeon. Les codes 0x193, 0x1A8, 0x1B8 et 0x21C8 restent locaux. D’autres codes exigent une référence explicite au pilote AMD. |
-| Display 4101 | Nom de pilote Radeon reconnu. |
-| Application Error 1000, Application Hang 1002, WER | Application ou module AMD reconnu. Les événements WER comprennent APPCRASH, BEX, BEX64 et certains AppHang. |
-| Kernel-Power 41, BugCheck 1001 et WER BlueScreen | Arrêt graphique compatible avec le contexte Radeon. Un simple arrêt brutal, un code matériel générique ou un blocage de pilote sans attribution sont insuffisants. |
-| WHEA-Logger 17, 18 et 19 | Périphérique PCI Express AMD explicite ou processeur AMD avec indicateurs de cœur et source d’erreur correspondante. Ces diagnostics restent locaux. |
-| Service Control Manager | Événements 7000, 7001, 7023, 7024, 7031 et 7034 concernant une liste ciblée de services AMD. Les services de plateforme et Ryzen Master restent locaux. |
-| MsiInstaller 11708 et Kernel-PnP 411 | Produit AMD reconnu ou identifiant de fabricant AMD avec classe d’affichage. La fiche locale exclut l’identifiant matériel. |
+![A sample chipset installation failure kept for local review](diagnostic.png)
 
-Les événements de l’installation sont ceux que Windows a journalisés. Sentinelle ne lit pas les journaux privés des installateurs. Les codes constructeur 0xA1000001 et 0xA2000002 ne sont pris en compte qu’avec une référence au diagnostic AMD correspondant. Le logiciel ne prétend pas interpréter la cause interne de ces codes.
+## Reporting and privacy
 
-## Limites des vérifications
+- Reports are local by default. Enabling automatic reporting applies to future eligible Radeon incidents. CPU, chipset, Ryzen Master, installation and inconclusive diagnostics stay local.
+- The separate [AMD Bug Report Tool](https://www.amd.com/en/resources/support-articles/faqs/AMDBRT.html) adds system information. Sentinelle recognizes French and English controls in that tool. If it cannot verify the tool or its fields, it stops. You can still copy the report.
+- Sentinelle records an attempt before clicking Send. An ambiguous response is left unconfirmed and is never retried automatically. This protects against repeat attempts after a restart. Sentinelle cannot see reports sent manually or independently verify delivery to AMD.
+- **Report a bug** opens a public form for problems with Sentinelle. It passes only the application version. Review anything you write before posting.
 
-Le banc reproduit les fenêtres du formulaire et exclut la commande d’envoi réelle à la compilation. Il ne valide ni le service distant, ni les différentes versions du pilote, ni toutes les combinaisons CPU et GPU. Aucun plantage matériel n’a été provoqué. La réception par AMD ne peut pas être garantie.
+## How updates work
 
-Si la signature du logiciel AMD, un champ ou le contenu du formulaire ne peut pas être vérifié, l’automatisation s’interrompt. Le délai d’observation est d’environ 110 secondes. La réservation intervient avant le clic et reste bloquante même si le programme s’arrête pendant l’opération.
+Sentinelle checks the public GitHub release page through its API. These requests expose the usual connection information, including your IP address. Sentinelle sends no incident data, account information or device identifiers. Switch off **Automatic updates from GitHub** in **What’s new?** for manual checks only.
 
-## Reproduire les tests
+Only a newer stable version is eligible. The updater verifies a detached RSA/SHA-256 signature with the public key built into Sentinelle, checks the ZIP contents and compares the executable version with the release tag. The ZIP signature is separate from Windows Authenticode. The executable itself is unsigned.
 
-Depuis la racine du dépôt, sous PowerShell avec .NET Framework 4.8 et un SDK .NET x64 compatible C# 10.
+Updates require a writable local folder and the original filename `Sentinelle.exe`. The app waits for ongoing work to finish, saves the current profile and replaces only the executable after exit. A startup check opens the new interface without loading the user profile. If that check fails, the updater attempts to restore the previous executable. Closing the window minimizes Sentinelle. Choose **Quit** to exit.
+
+## Build and test
+
+Use Windows x64, .NET Framework 4.8 and a .NET SDK with a C# 10 compiler. From the project folder in PowerShell, run
 
 ```powershell
+.\Construire.ps1
 .\Construire.ps1 -Tests
-.\bin\Verifier.exe --captures
+.\bin\Verifier.exe
 ```
 
-Le rendu des captures utilise directement les contrôles de la fenêtre sur une fiche de démonstration. Les tests ne photographient pas le bureau.
+The standard suite runs offline with synthetic events, simulated AMD forms and a temporary update key. A live AMD submission is excluded from the test build. These checks do not cover every driver, hardware combination or failure during a power outage.
 
-## Documentation de référence
-
-Microsoft répertorie les [diagnostics du noyau en fonctionnement](https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/kernel-live-dump-code-reference) et les [codes d’arrêt Windows](https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/bug-check-code-reference2). AMD décrit le [formulaire officiel](https://www.amd.com/en/resources/support-articles/faqs/AMDBRT.html) et les [informations spécifiques aux pilotes de chipset](https://www.amd.com/en/resources/support-articles/faqs/CHIPSET-INSTALL.html).
+Use `Verifier.exe --captures` to render the sample windows directly, or `Verifier.exe --github` to check the public release without installing it. To verify a packaged build against your local executable, run `Verifier.exe --archive <folder>` with the ZIP and its matching `.sig` file in that folder.

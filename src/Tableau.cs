@@ -6,6 +6,7 @@ using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.Linq;
 using System.Windows.Forms;
+using static Sentinelle.Langue;
 
 namespace Sentinelle
 {
@@ -13,22 +14,23 @@ namespace Sentinelle
     {
         static Color C(string code)=>ColorTranslator.FromHtml("#"+code);
         static readonly Color Encre=C("172334"), Gris=C("53647A"), Fond=C("F3F5F9"), Trait=C("E0E5EC"), Accent=C("BB2342"), Vert=C("08725D"), Ambre=C("8D4B0E");
-        static readonly CultureInfo Fr=CultureInfo.GetCultureInfo("fr-FR");
         static Font F(float n,bool gras=false)=>new Font(gras?"Segoe UI Semibold":"Segoe UI",n,FontStyle.Regular,GraphicsUnit.Point);
-        readonly Label config, derniere, etat, titre, raison, preuves, explication, bilan, etatAuto, temps, conseil, statut, compteur;
-        readonly Button copier, amd;
+        readonly Label config, derniere, etat, titre, raison, preuves, explication, bilan, etatAuto, temps, lib, libLangue, libDetail, statut, compteur;
+        readonly Button copier, amd, signaler, nouveautes, fermer;
         readonly ListBox liste;
         readonly CheckBox auto, demarrage, barre;
         readonly Font ligne=F(10.2f,true), secondaire=F(9.2f), code=new Font("Consolas",9.6f,FontStyle.Bold);
         readonly Panel fondEtat, symbole;
-        readonly ComboBox filtre;
+        readonly ComboBox filtre,langue;
+        string langueAffichee="";
+        internal event Action<string> ChangerLangue;
         readonly Timer retour=new(){Interval=2400};
         bool miseAJour;
         string cleListe="";
         List<Rapport> rapports=new();
         public ReperesLocaux Reperes {get;set;}=new();
         public event Action<bool> ChangerMode,ChangerDemarrage,ChangerBarre;
-        public event Action Quitter,Ouvrir;
+        public event Action Quitter,Ouvrir,Nouveautes;
 
         sealed class Surface:Panel
         {
@@ -74,7 +76,7 @@ namespace Sentinelle
             BackColor=Fond; ForeColor=Encre; Font=F(10); DoubleBuffered=true;
             Text="Sentinelle"; StartPosition=FormStartPosition.CenterScreen;
             Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath)??SystemIcons.Application;
-            ClientSize=new Size(948,640); FormBorderStyle=FormBorderStyle.FixedSingle; MaximizeBox=false;
+            ClientSize=new Size(948,646); FormBorderStyle=FormBorderStyle.FixedSingle; MaximizeBox=false;
             AutoScroll=true;
             var haut=new Surface{Bounds=new Rectangle(0,0,948,100),BackColor=C("152233"),Rayon=0};
             Controls.Add(haut);
@@ -90,7 +92,7 @@ namespace Sentinelle
             auto.FlatAppearance.BorderSize=0;auto.Paint+=(s,e)=>Interrupteur(e.Graphics,auto);
             auto.CheckedChanged+=(s,e)=>{if(!miseAJour)ChangerMode?.Invoke(auto.Checked);};
             prefs.Controls.Add(auto);
-            var lib=Libelle(prefs,"Envoi automatique à AMD",80,12,458,25,11,true);
+            lib=Libelle(prefs,"Envoi automatique à AMD",80,12,458,25,11,true);
             lib.Cursor=Cursors.Hand;lib.Click+=(s,e)=>auto.Checked=!auto.Checked;
             etatAuto=Libelle(prefs,"",80,37,478,30,9.25f,false,Gris);
             demarrage=new CheckBox{Text="Lancer avec Windows",Bounds=new Rectangle(596,9,297,27),Font=F(10,true),Cursor=Cursors.Hand,ForeColor=Encre};
@@ -104,9 +106,7 @@ namespace Sentinelle
             titre=Libelle(gauche,"Historique",16,11,110,33,12.5f,true);
             compteur=Libelle(gauche,"",125,15,42,25,10,true,Gris);
             filtre=new ComboBox{Bounds=new Rectangle(194,15,164,29),Font=F(9.6f),DropDownStyle=ComboBoxStyle.DropDownList,FlatStyle=FlatStyle.Flat,AccessibleName="Filtrer les incidents",Cursor=Cursors.Hand,ForeColor=Encre};
-            filtre.Items.AddRange(new[]{"Tous les incidents","Incidents GPU","Écrans noirs","À vérifier","Locaux uniquement","Logiciels AMD","CPU et chipset","Installation"});
-            filtre.SelectedIndex=0;
-            filtre.SelectedIndexChanged+=(s,e)=>ActualiserListe();
+            filtre.SelectedIndexChanged+=(s,e)=>{if(!miseAJour)ActualiserListe();};
             gauche.Controls.Add(filtre);
             liste=new ListBox{Bounds=new Rectangle(1,56,373,310),BorderStyle=BorderStyle.None,BackColor=Color.White,
                 DrawMode=DrawMode.OwnerDrawFixed, IntegralHeight=false, ItemHeight=62,Font=F(10),AccessibleName="Liste des incidents"};
@@ -115,7 +115,7 @@ namespace Sentinelle
             gauche.Controls.Add(liste);
             gauche.Paint+=(s,e)=>{var k=gauche.Width/375f;using var pen=new Pen(Trait);e.Graphics.DrawLine(pen,1,55*k,gauche.Width-1,55*k);};
             var droite=Bloc(415,210,510,374);
-            Libelle(droite,"Détail de l’incident",19,11,232,33,12.5f,true);
+            libDetail=Libelle(droite,"Détail de l’incident",19,11,232,33,12.5f,true);
             temps=Libelle(droite,"",247,14,242,28,9.4f,false,Gris,ContentAlignment.MiddleRight);
             droite.Paint+=(s,e)=>{var k=droite.Width/510f;using var pen=new Pen(Trait);e.Graphics.DrawLine(pen,1,55*k,droite.Width-1,55*k);};
             preuves=Libelle(droite,"",20,66,470,27,9.7f,true,Accent);
@@ -130,18 +130,52 @@ namespace Sentinelle
             copier=Bouton(droite,"Copier le rapport",20,314,183,40,true);
             copier.Click+=(s,e)=>{
                 if(liste.SelectedItem is Rapport r) {
-                    try {Clipboard.SetText(r.Composer().ToString());copier.Text="Rapport copié";}
-                    catch {copier.Text="Réessayer";}
+                    try {Clipboard.SetText(r.Composer().ToString());copier.Text=T("copied");}
+                    catch {copier.Text=T("retry");}
                     retour.Stop();retour.Start();
                 }
             };
-            retour.Tick+=(s,e)=>{retour.Stop();copier.Text="Copier le rapport";};
-            amd=Bouton(droite,"Ouvrir l’outil AMD",215,314,181,40,false);
+            retour.Tick+=(s,e)=>{retour.Stop();copier.Text=T("copy");};
+            amd=Bouton(droite,"Ouvrir l’outil AMD",215,314,226,40,false);
             amd.Click+=(s,e)=>Ouvrir?.Invoke();
-            conseil=Libelle(this,"",23,596,790,30,9.4f,false,Gris);
-            var fermer=Bouton(this,"Quitter",836,595,88,32,false);
+            libLangue=Libelle(this,"",24,598,90,30,9.8f,true,Gris);
+            langue=new ComboBox{Name="langue",Bounds=new Rectangle(118,600,208,29),Font=F(10),DropDownStyle=ComboBoxStyle.DropDownList,
+                FlatStyle=FlatStyle.Flat,Cursor=Cursors.Hand,ForeColor=Encre,DropDownHeight=400,IntegralHeight=false};
+            langue.Items.Add("Windows  ·  "+Nom(Resoudre(CultureInfo.CurrentUICulture.Name)));
+            langue.Items.AddRange(Codes.Select(Nom).Cast<object>().ToArray());
+            langue.SelectedIndexChanged+=(s,e)=>{
+                if(!miseAJour && langue.SelectedIndex>=0)ChangerLangue?.Invoke(langue.SelectedIndex==0?"":Codes[langue.SelectedIndex-1]);
+            };
+            Controls.Add(langue);
+            signaler=Bouton(this,"",381,595,208,36,false);signaler.Name="signaler";
+            nouveautes=Bouton(this,"",600,595,193,36,false);nouveautes.Name="nouveautes";
+            fermer=Bouton(this,"",805,595,119,36,false);
+            signaler.Click+=(s,e)=>Panneau.Ouvrir(this,Rubrique.Signaler);
+            nouveautes.Click+=(s,e)=>Nouveautes?.Invoke();
             fermer.Click+=(s,e)=>Quitter?.Invoke();
+            miseAJour=true;Traduire();miseAJour=false;
             Detail();ResumeLayout(true);
+        }
+        void Traduire()
+        {
+            langue.SelectedIndex=Array.IndexOf(Codes,Choix)+1;
+            if(langueAffichee==Code)return;
+            langueAffichee=Code;
+            retour.Stop();
+            libLangue.Text=langue.AccessibleName=T("language");
+            auto.AccessibleName=lib.Text=T("auto");
+            demarrage.Text=T("startup");barre.Text=T("taskbar");
+            titre.Text=T("history");libDetail.Text=T("details");
+            filtre.AccessibleName=T("filter");
+            int actif=Math.Max(filtre.SelectedIndex,0);
+            filtre.BeginUpdate();
+            filtre.Items.Clear();
+            foreach(var item in new[]{"all","graphics","screens","review","localOnly","software","cpu","install"})filtre.Items.Add(T(item));
+            filtre.SelectedIndex=actif;
+            filtre.EndUpdate();
+            liste.AccessibleName=T("history");
+            signaler.Text=T("bug");nouveautes.Text=T("news");
+            fermer.Text=T("quit");amd.Text=T("amd");copier.Text=T("copy");
         }
         public void AppliquerBarre(bool visible)
         {
@@ -163,12 +197,12 @@ namespace Sentinelle
             var p=new Surface{Bounds=new Rectangle(x,y,w,h),BackColor=Color.White};
             Controls.Add(p);return p;
         }
-        static Label Libelle(Control parent,string texte,int x,int y,int w,int h,float taille,bool gras=false,Color? couleur=null,ContentAlignment align=ContentAlignment.MiddleLeft)
+        internal static Label Libelle(Control parent,string texte,int x,int y,int w,int h,float taille,bool gras=false,Color? couleur=null,ContentAlignment align=ContentAlignment.MiddleLeft)
         {
             var l=new Label{Bounds=new Rectangle(x,y,w,h),Text=texte,Font=F(taille,gras),ForeColor=couleur??Encre,AutoEllipsis=true,TextAlign=align,UseMnemonic=false};
             parent.Controls.Add(l);return l;
         }
-        static Button Bouton(Control p,string texte,int x,int y,int w,int h,bool principal)
+        internal static Button Bouton(Control p,string texte,int x,int y,int w,int h,bool principal)
         {
             var b=new Commande{Bounds=new Rectangle(x,y,w,h),Text=texte,Font=F(9.8f,true),Principal=principal};
             p.Controls.Add(b);return b;
@@ -219,22 +253,6 @@ namespace Sentinelle
         }
 
         static bool Ecran(Rapport r)=>r.Familles.Contains("ecran")&&!r.Familles.Contains("video");
-        static string Court(Rapport r)
-        {
-            if(r.Familles.Contains("arret"))return "Arrêt de Windows";
-            if(ReperesLocaux.Delai(r))return "Délai du moteur GPU";
-            if(r.Familles.Contains("video"))return r.Sources.Any(s=>s.EndsWith("0x1B0")||s.EndsWith("0x187")||s.EndsWith("0x142"))?"Incident graphique":"Délai du pilote";
-            if(r.Familles.Contains("app"))return r.Application==""?"Plantage Radeon":r.Application;
-            if(r.Familles.Contains("amd"))return "Diagnostic AMD";
-            if(r.Familles.Contains("dxg"))return "Diagnostic DirectX";
-            if(r.Familles.Contains("ecran"))return "Diagnostic d’écran noir";
-            if(r.Familles.Contains("ryzen"))return "AMD Ryzen Master";
-            if(r.Familles.Contains("chipset"))return "Chipset AMD";
-            if(r.Familles.Contains("processeur"))return "Processeur AMD";
-            if(r.Familles.Contains("materiel"))return "Périphérique AMD";
-            if(r.Familles.Contains("installation"))return "Installation AMD";
-            return "Diagnostic AMD";
-        }
         static void Pictogramme(Graphics g, bool ecran, float y, float k)
         {
             var s=g.Save();g.SmoothingMode=SmoothingMode.AntiAlias;g.TranslateTransform(15*k,y+14*k);g.ScaleTransform(k,k);
@@ -266,45 +284,40 @@ namespace Sentinelle
             void Texte(string x,Font f,Color couleur,int y,int h,bool droite=false)
             {
                 var place=new Rectangle(rect.X+(int)(58*k),rect.Y+(int)(y*k),rect.Width-(int)(71*k),(int)(h*k));
-                if(droite){place.X=place.Right-(int)(107*k);place.Width=(int)(107*k);}else place.Width-=(int)(90*k);
+                if(droite){place.X=place.Right-(int)(121*k);place.Width=(int)(121*k);}else place.Width-=(int)(116*k);
                 TextRenderer.DrawText(g,x,f,place,couleur,TextFormatFlags.NoPrefix|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.SingleLine|(droite?TextFormatFlags.Right:0));
             }
             var detail=r.Sources.FirstOrDefault(x=>x.StartsWith("LiveKernelEvent "))?.Split(' ').Last()??"";
             if(Ecran(r)&&r.Sources.Count==2 && r.Sources.Any(x=>x.EndsWith("0x1A8")) && r.Sources.Any(x=>x.EndsWith("0x1B8")))detail="1A8 + 1B8";
             var classe=Reperes.Etat(r);
             Texte(Court(r),ligne,Encre,7,23);
-            Texte(r.Quand.ToLocalTime().ToString("dd MMM  ·  HH:mm",Fr),secondaire,Gris,31,23);
+            Texte(r.Quand.ToLocalTime().ToString("dd MMM  ·  HH:mm",Culture),secondaire,Gris,31,23);
             Texte(detail,code,Gris,7,23,true);
-            string nom=Reperes.Groupe(r)?classe switch{Statut.Confirme=>"Lot confirmé",Statut.AVerifier=>"Non envoyé",Statut.Echec=>"Échec du lot",_=>"Non confirmé"}:r.NomEtat();
+            string nom=Reperes.Groupe(r) && classe==Statut.AVerifier?T("notSent"):Langue.Etat(classe);
             Texte(nom,secondaire,Couleur(classe),31,23,true);
         }
         void Detail()
         {
             var r=liste.SelectedItem as Rapport;
-            copier.Enabled=r!=null;if(!retour.Enabled)copier.Text="Copier le rapport";
-            temps.Text=r==null?"":r.Quand.ToLocalTime().ToString("dd MMMM yyyy   ·   HH:mm",Fr);
-            raison.Text=r==null?(rapports.Count==0?"Aucun incident enregistré":"Aucun incident pour ce filtre"):
-                ReperesLocaux.Delai(r)?"Le moteur graphique n’a pas répondu à temps":r.Raison;
+            copier.Enabled=r!=null;if(!retour.Enabled)copier.Text=T("copy");
+            temps.Text=r==null?"":r.Quand.ToLocalTime().ToString("dd MMMM yyyy   ·   HH:mm",Culture);
+            raison.Text=r==null?T(rapports.Count==0?"empty":"noResults"):Langue.Titre(r);
             var hauteur=TextRenderer.MeasureText(raison.Text,raison.Font,new Size(raison.Width-6,500),TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height;
             explication.Top=raison.Top+Math.Min(raison.Height,hauteur)+(int)(10*DeviceDpi/96f);
             explication.Height=Math.Max(1,fondEtat.Top-explication.Top-(int)(3*DeviceDpi/96f));
             preuves.ForeColor=r!=null&&Ecran(r)?C("5E53A6"):Accent;
-            preuves.Text=r==null?"SURVEILLANCE LOCALE":string.Join("   /   ",r.Sources);
-            explication.Text=r==null&&rapports.Count>0?"Change le filtre pour retrouver les autres incidents.":Reperes.Contexte(r,rapports);
+            preuves.Text=r==null?T("local").ToUpper(Culture):string.Join("   /   ",r.Sources);
+            explication.Text=r==null&&rapports.Count>0?T("changeFilter"):Reperes.Contexte(r,rapports);
             var classe=r==null?Statut.Local:Reperes.Etat(r);
             var couleur=Couleur(classe);
             var fond=couleur==Ambre?C("FFF3DF"):couleur==Vert?C("E2F6EE"):couleur==Accent?C("FCECEF"):Fond;
             fondEtat.BackColor=fond; ((Surface)fondEtat).Bord=fond;
             symbole.Invalidate();statut.ForeColor=couleur;
-            statut.Text=r?.NomEtat()??"Fonctionnement";
-            bilan.Text=r?.Note??"L’outil AMD joint la configuration matérielle et logicielle aux rapports envoyés.";
-            if(r!=null&&Reperes.Groupe(r)){
-                statut.Text=classe switch{Statut.Confirme=>"Envoi groupé confirmé",Statut.AVerifier=>"Rapport non envoyé",Statut.Echec=>"Échec de l’envoi groupé",_=>"Réception non confirmée"};
-                bilan.Text=classe==Statut.AVerifier
-                    ?"AMD indique que le rapport de "+Reperes.Nombre(r)+" entrées n’est pas parti. Renvoi automatique bloqué."
-                    :Reperes.Nombre(r)+" entrées réunies dans un seul rapport AMD. Aucun renvoi automatique prévu.";
-            } else if(r!=null && classe==Statut.Historique){
-                statut.Text="Historique local";bilan.Text="Cet incident est antérieur à la surveillance ou trop ancien pour un envoi automatique.";
+            statut.Text=r?.NomEtat()??T("local");
+            bilan.Text=Langue.Bilan(r);
+            if(r!=null && Reperes.Groupe(r)){
+                statut.Text=classe==Statut.AVerifier?T("notSent"):Langue.Etat(classe);
+                bilan.Text=T("batch",Reperes.Nombre(r));
             }
         }
         void ActualiserListe()
@@ -337,14 +350,15 @@ namespace Sentinelle
             miseAJour=true;
             try
             {
-                config.Text=m==null?"Lecture de la configuration…":!m.Radeon?(m.ProcesseurAmd?"Processeur AMD   ·   Suivi local":"Carte Radeon non détectée"):m.Carte+"   ·   Pilote "+m.Pilote;
-                etat.Text=erreur!=""?"●  À vérifier":lecture==default?"Initialisation…":"●  Surveillance active";
+                Traduire();
+                config.Text=m==null?T("loading"):!m.Radeon?(m.ProcesseurAmd?T("processor")+"   ·   "+T("local"):T("nogpu")):
+                    m.Carte+"   ·   "+(m.Pilote=="demo"?T("demo"):T("driver")+" "+m.Pilote);
+                etat.Text="●  "+T(erreur!=""?"review":lecture==default?"starting":"monitor");
                 etat.ForeColor=erreur!=""?C("FFBF91"):C("7BE7C2");
-                derniere.Text=lecture==default?"": "Dernière lecture à "+lecture.ToLocalTime().ToString("HH:mm:ss");
+                derniere.Text=lecture==default?"":T("last",lecture.ToLocalTime().ToString("HH:mm:ss",Culture));
                 auto.Checked=suivi.Automatique;demarrage.Checked=lance;
                 barre.Checked=suivi.BarreDesTaches;
-                conseil.Text=suivi.BarreDesTaches?"La croix réduit Sentinelle dans la barre des tâches. Le suivi continue.":"La croix masque Sentinelle. Rouvre-la avec son icône près de l’horloge.";
-                etatAuto.Text=erreur!=""?erreur:auto.Checked?"Incidents Radeon admissibles et configuration du PC.":"Les nouveaux rapports restent sur ce PC.";
+                etatAuto.Text=T(erreur!=""?erreur:auto.Checked?"on":"off");
                 rapports=suivi.Rapports;
                 ActualiserListe();
             }finally{miseAJour=false;}

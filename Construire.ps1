@@ -10,13 +10,17 @@ try {
     if (-not $compiler) { throw 'Un SDK .NET récent est requis pour compiler.' }
 
     $assemblies = 'mscorlib','System','System.Core','System.Xml','System.Xml.Linq','System.Management',
-        'System.Drawing','System.Windows.Forms','System.Runtime.Serialization',
+        'System.Drawing','System.Windows.Forms','System.Runtime.Serialization','System.Net.Http',
+        'System.IO.Compression','System.IO.Compression.FileSystem',
         'WPF\UIAutomationClient','WPF\UIAutomationTypes','WPF\WindowsBase'
     $refs = $assemblies | ForEach-Object { "/reference:$framework\$_.dll" }
     $options = @('/noconfig','/nostdlib+','/nologo','/langversion:10.0','/codepage:65001',
         '/deterministic+','/optimize+','/platform:x64','/warn:4')
     $files = @(Get-ChildItem -LiteralPath src -Filter '*.cs' | ForEach-Object FullName)
     $options += '/resource:LICENSE,Sentinelle.Licence',"/pathmap:$PSScriptRoot=/_"
+    foreach ($langue in Get-ChildItem -LiteralPath 'lang' -Filter '*.txt' -File) {
+        $options += "/resource:$($langue.FullName),Sentinelle.lang.$($langue.BaseName)"
+    }
     $null = New-Item -ItemType Directory -Path 'bin' -Force
     if ($Tests) {
         $out = 'bin\Verifier.exe'

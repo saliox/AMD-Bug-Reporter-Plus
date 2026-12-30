@@ -16,17 +16,14 @@ namespace Sentinelle
         public string Id=Guid.NewGuid().ToString("N");
         public DateTime Quand, ProchainEssai, Tentative;
         public string Raison="", Application="", Module="", Exception="", Carte="", Pilote="", Windows="", Note="", Jeu="";
+        public string CodeNote="";
         public List<string> Sources=new();
         public List<string> Familles=new();
         public List<string> Signaux=new();
         public Statut Etat;
         public bool Eligible;
         public int Priorite, Essais;
-        public string NomEtat()=>Etat switch {
-            Statut.Historique=>"Antérieur", Statut.Local=>"Local", Statut.EnAttente=>"En attente",
-            Statut.AVerifier=>"À vérifier",Statut.Demande=>"Non confirmé",
-            Statut.Confirme=>"Envoi confirmé",Statut.Echec=>"Échec signalé", _=>"Local"
-        };
+        public string NomEtat()=>Langue.Etat(Etat);
         internal void Ajouter(Trace t)
         {
             if(!Signaux.Contains(t.Cle))Signaux.Add(t.Cle);
@@ -43,13 +40,17 @@ namespace Sentinelle
         internal Brouillon Composer()
         {
             var quand=Quand.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss zzz",CultureInfo.InvariantCulture);
-            string contexte=Application!=""?Application:Jeu!=""?Jeu:"Windows (application non identifiée)";
-            string description=Raison+". "+string.Join(" + ",Sources.Take(4))+". "+quand+".";
-            string etapes=(Application!=""?"Windows a signalé un incident pour "+Application+".":Jeu!=""?Jeu+" était au premier plan à proximité de l’incident. Lien non établi.":"L’application au premier plan n’a pas été identifiée.")+
-               (Module==""?"":" Windows cite le module "+Module+".")+
-               (Exception==""?"":" Exception "+Exception+".")+
-               (Carte==""?"":" La configuration relevée à la détection inclut "+Carte+", le pilote "+Pilote+" et "+Windows+".")+
-               " Rapport automatique. Actions précédentes, reproductibilité, versions antérieures et cause exacte inconnues.";
+            string contexte=Application!=""?Application:Jeu!=""?Jeu:"Windows ("+Langue.T("unknownApp")+")";
+            string description=Langue.Titre(this)+". "+string.Join(" + ",Sources.Take(4))+". "+quand+".";
+            var infos=new List<string>();
+            if(Application!="")infos.Add(Langue.T("app")+" · "+Application);
+            else if(Jeu!="")infos.Add(Langue.T("foreground",Jeu)+". "+Langue.T("unclear"));
+            else infos.Add(Langue.T("unknownApp"));
+            if(Module!="")infos.Add(Langue.T("module")+" · "+Module);
+            if(Exception!="")infos.Add(Exception);
+            if(Carte!="")infos.Add(Carte+" · "+Langue.T("driver")+" "+Pilote+" · "+Windows);
+            infos.Add(Langue.T("reportEnd"));
+            string etapes=string.Join(" / ",infos);
             return new Brouillon{Jeu=contexte,Description=description,Etapes=etapes,DiagnosticSeul=Priorite==60 || !Eligible};
         }
     }
@@ -60,6 +61,9 @@ namespace Sentinelle
         public DateTime Debut, DerniereLecture;
         public bool Automatique;
         public bool BarreDesTaches=true;
+        public string LangueInterface="";
+        public bool BloquerMisesAJour;
+        public DateTime DerniereVerification;
         public List<string> Connus=new();
         public List<Rapport> Rapports=new();
         public static Registre Neuf(DateTime instant,bool auto)
@@ -70,7 +74,7 @@ namespace Sentinelle
             Automatique=auto;
             Debut=maintenant;
             foreach(var r in Rapports.Where(x=>x.Etat==Statut.EnAttente)){
-                r.Etat=Statut.Local; r.Note="Mise en attente annulée à la désactivation de l’envoi.";
+                r.Etat=Statut.Local; r.CodeNote="localNote"; r.Note="Mise en attente annulée à la désactivation de l’envoi.";
             }
         }
         internal int Integrer(IEnumerable<Trace> traces,Machine m,DateTime maintenant)
@@ -164,12 +168,14 @@ namespace Sentinelle
                 || r.Etat!=Statut.EnAttente || r.Tentative!=default)throw new InvalidOperationException("Rapport exclu de l’envoi.");
             r.Tentative=maintenant;
             r.Etat=Statut.Demande;
+            r.CodeNote="";
             r.Note="Commande d’envoi préparée. Réception non confirmée. Aucune répétition automatique.";
         }
         public void Reporter(Rapport r,DateTime instant,string explication,bool reessayer)
         {
             if(r.Etat!=Statut.EnAttente)return;
             r.Essais++;
+            r.CodeNote="";
             r.Etat=reessayer && r.Essais<4 ? Statut.EnAttente:Statut.AVerifier;
             r.Note=explication+(r.Etat==Statut.EnAttente?" Nouvel essai prévu avant tout clic d’envoi.":" Le rapport reste disponible ici.");
             r.ProchainEssai=instant.AddSeconds(r.Essais==1?60:r.Essais==2?180:600);

@@ -11,12 +11,14 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Win32;
+using static Sentinelle.Langue;
 
 [assembly: AssemblyTitle("Sentinelle")]
 [assembly: AssemblyProduct("Sentinelle")]
 [assembly: AssemblyMetadata("Licence","Licence Sentinelle de diffusion gratuite 1.0")]
 [assembly: AssemblyDescription("Surveillance des incidents AMD et signalement des incidents graphiques Radeon")]
-[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyVersion("1.4.0.0")]
+[assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace Sentinelle
 {
@@ -43,28 +45,35 @@ namespace Sentinelle
 
     internal static class Program
     {
-        [STAThread] static void Main(string[] args)
+        [STAThread] static int Main(string[] args)
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            if(args.Length==1 && args[0]=="--controle-version")return Installation.Controle();
+            if(args.Length>0 && args[0]=="--appliquer")return Installation.Appliquer(args);
             using var unique=new Mutex(true,@"Local\SentinelleRadeon.Mono.1",out var premier);
             using var reveil=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\SentinelleRadeon.Vue.1");
             bool fond=args.Contains("--fond");
-            if(!premier){if(!fond)reveil.Set();return;}
+            if(!premier){if(!fond)reveil.Set();return 0;}
             try{
                 var stockage=new Stockage();
                 var etat=stockage.ChargerOuCreer(DateTime.UtcNow);
+                Langue.Choisir(etat.LangueInterface);
                 using var contexte=new Controleur(stockage,etat,reveil,fond);
                 Application.Run(contexte);
-            } catch(Exception e) {
-                MessageBox.Show("Démarrage interrompu. Aucun nouvel envoi."+Environment.NewLine+e.Message,"Sentinelle",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            } catch(Exception) {
+                MessageBox.Show(T("startFail"),"Sentinelle",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                return 1;
             }
+            return 0;
         }
     }
 
     internal sealed class Controleur:ApplicationContext
     {
         readonly Stockage disque;
+        readonly Actualiseur mises;
+        bool quitterApres, redemarrer, nettoye;
         readonly Registre etat;
         readonly EventWaitHandle reveil;
         readonly Contexte contexte=new();
@@ -79,24 +88,34 @@ namespace Sentinelle
         public Controleur(Stockage stockage,Registre registre,EventWaitHandle signal,bool fond)
         {
             disque=stockage; etat=registre; reveil=signal;
+            mises=new Actualiseur(etat,()=>{try{Sauver();return true;}catch{Actualiser();return false;}});
+            mises.Changement+=()=>{if(mises.Prete!=null)Notifier(mises.Message);};
             vue=new Tableau();
             vue.AppliquerBarre(etat.BarreDesTaches);
             var handle=vue.Handle;
             vue.ChangerMode+=Basculer;
             vue.ChangerDemarrage+=ChangerDemarrage;
             vue.ChangerBarre+=ChangerBarre;
+            vue.ChangerLangue+=ChangerLangue;
+            vue.Nouveautes+=Nouveautes;
             vue.Quitter+=Fermer;
             vue.Ouvrir+=Ouvrir;
             vue.FormClosing+=(s,e)=>{if(e.CloseReason==CloseReason.UserClosing&&!arret){e.Cancel=true;vue.Reduire();}};
             var menu=new ContextMenuStrip();
-            menu.Items.Add("Ouvrir Sentinelle",null,(s,e)=>Afficher());
-            mode=new ToolStripMenuItem("Envoi automatique à AMD",null,(s,e)=>Basculer(!etat.Automatique));
-            menu.Items.Add(mode);
-            barre=new ToolStripMenuItem("Afficher dans la barre des tâches",null,(s,e)=>ChangerBarre(!etat.BarreDesTaches));
-            menu.Items.Add(barre);
+            ToolStripMenuItem Option(string cle,Action action){
+                var item=new ToolStripMenuItem(T(cle),null,(s,e)=>action()){Tag=cle};
+                menu.Items.Add(item);
+                return item;
+            }
+            Option("show",Afficher);
+            mode=Option("auto",()=>Basculer(!etat.Automatique));
+            barre=Option("taskbar",()=>ChangerBarre(!etat.BarreDesTaches));
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("Licence de Sentinelle",null,(s,e)=>AfficherLicence());
-            menu.Items.Add("Quitter",null,(s,e)=>Fermer());
+            Option("bug",()=>{Afficher();Panneau.Ouvrir(vue,Rubrique.Signaler);});
+            Option("news",()=>{Afficher();Nouveautes();});
+            Option("license",AfficherLicence);
+            menu.Items.Add(new ToolStripSeparator());
+            Option("quit",Fermer);
             icone=new NotifyIcon{Icon=vue.Icon,Text="Sentinelle",ContextMenuStrip=menu,Visible=true};
             icone.MouseClick+=(s,e)=>{if(e.Button==MouseButtons.Left)Afficher();};
             icone.BalloonTipClicked+=(s,e)=>Afficher();
@@ -116,20 +135,28 @@ namespace Sentinelle
             vue.BringToFront();
             vue.Activate();
         }
+        void Nouveautes()
+        {
+            using var vueMaj=new Panneau(Rubrique.Nouveautes,mises:mises){Icon=vue.Icon};
+            if(vueMaj.ShowDialog(vue)==DialogResult.Retry && mises.Prete!=null){
+                redemarrer=true;
+                Fermer();
+            }
+        }
         static void AfficherLicence()
         {
             using var flux=typeof(Program).Assembly.GetManifestResourceStream("Sentinelle.Licence");
             if(flux==null)return;
             using var lecteur=new StreamReader(flux);
             using var fenetre=new Form {
-                Text="Sentinelle • Licence de diffusion gratuite",
+                Text="Sentinelle • "+T("license")+" (FR)",
                 StartPosition=FormStartPosition.CenterScreen,AutoScaleMode=AutoScaleMode.Dpi,
                 ClientSize=new Size(680,520),MinimumSize=new Size(370,300),Padding=new Padding(16),
                 BackColor=Color.White,Font=SystemFonts.MessageBoxFont
             };
             var texte=new TextBox {
                 Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,BackColor=Color.White,
-                BorderStyle=BorderStyle.None,Dock=DockStyle.Fill,AccessibleName="Texte de la licence",
+                BorderStyle=BorderStyle.None,Dock=DockStyle.Fill,AccessibleName=T("license"),
                 Text=lecteur.ReadToEnd().Replace("\r\n","\n").Replace("\n","\r\n")
             };
             fenetre.Controls.Add(texte);
@@ -145,7 +172,8 @@ namespace Sentinelle
             if(arret)return;
             mode.Checked=etat.Automatique;
             barre.Checked=etat.BarreDesTaches;
-            icone.Text="Sentinelle • "+(alerte!=""?"À vérifier":etat.Automatique?"Envoi automatique":"Suivi local");
+            foreach(var item in icone.ContextMenuStrip.Items.OfType<ToolStripMenuItem>())item.Text=T((string)item.Tag);
+            icone.Text="Sentinelle • "+T(alerte!=""?"review":etat.Automatique?"enabled":"local");
             vue.Actualiser(etat,machine,lecture,alerte,Demarrage.Actif);
         }
         void Sauver()
@@ -154,8 +182,8 @@ namespace Sentinelle
             catch{
                 panne=true;
                 etat.Basculer(false,DateTime.UtcNow);
-                alerte="Envoi suspendu. Impossible d’enregistrer le suivi local.";
-                Notifier(alerte,ToolTipIcon.Warning);
+                alerte="saveFail";
+                Notifier(T(alerte),ToolTipIcon.Warning);
                 throw;
             }
         }
@@ -164,16 +192,20 @@ namespace Sentinelle
             if(actif && !etat.Automatique)
             {
                 Afficher();
-                var accord=MessageBox.Show(vue,
-                    "Pour chaque nouvel incident admissible, Sentinelle remplira le formulaire officiel et demandera l’envoi à AMD sans autre confirmation.\n\n"+
-                    "Le rapport peut indiquer l’heure, l’application ou le jeu, le module et le code d’erreur. L’outil AMD joint des informations sur le matériel, Windows et les pilotes.\n\n"+
-                    "Tu peux désactiver les prochains envois à tout moment. Activer l’envoi automatique ?",
-                    "Envoi de rapports à AMD",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2);
+                var accord=Panneau.Ouvrir(vue,Rubrique.Consentement);
                 if(accord!=DialogResult.Yes){Actualiser();return;}
             }
             etat.Basculer(actif,DateTime.UtcNow);
             if(!actif)contexte.Oublier();
             try{Sauver();alerte="";}catch{}
+            Actualiser();
+        }
+        void ChangerLangue(string choix)
+        {
+            string avant=etat.LangueInterface;
+            etat.LangueInterface=choix;
+            try{Sauver();Langue.Choisir(choix);}
+            catch{etat.LangueInterface=avant;}
             Actualiser();
         }
         void ChangerBarre(bool visible)
@@ -187,14 +219,14 @@ namespace Sentinelle
             }catch{
                 etat.BarreDesTaches=ancienne;
                 vue.AppliquerBarre(ancienne);
-                if(!panne)alerte="Impossible de modifier la barre des tâches.";
+                if(!panne)alerte="settingsFail";
             }
             Actualiser();
         }
         void ChangerDemarrage(bool actif)
         {
             try {Demarrage.Actif=actif;}
-            catch{MessageBox.Show(vue,"Windows n’a pas pu modifier le lancement à l’ouverture de session.","Sentinelle");}
+            catch{MessageBox.Show(vue,T("settingsFail"),"Sentinelle");}
             Actualiser();
         }
         async void Ouvrir()
@@ -202,12 +234,16 @@ namespace Sentinelle
             if(occupe)return;
             occupe=true;
             try{using var p=await Task.Run(()=>OutilAmd.Ouvrir());}
-            catch(Exception e){if(!arret)MessageBox.Show(vue,e.Message,"AMD Bug Report Tool");}
-            finally{occupe=false;}
+            catch(Exception){if(!arret)MessageBox.Show(vue,T("unavailable"),"AMD Bug Report Tool");}
+            finally{occupe=false;if(quitterApres)Fermer();}
         }
         async void Battement(object sender,EventArgs args)
         {
             if(arret)return;
+            if(!nettoye){nettoye=true;_ = Task.Run(Installation.Nettoyer);}
+            if(quitterApres){if(!occupe)Fermer();return;}
+            if(!panne && !occupe && mises.Echeance(DateTime.UtcNow) && NetworkInterface.GetIsNetworkAvailable())
+                _ = mises.Verifier();
             if(reveil.WaitOne(0))Afficher();
             if(etat.Automatique)contexte.Observer();
             if(occupe || DateTime.UtcNow<prochain)return;
@@ -234,32 +270,31 @@ namespace Sentinelle
                 lecture=controle=etat.DerniereLecture=instant;
                 if(changements>0 || initial || panne || instant>sauvegarde.AddMinutes(15))Sauver();
                 initial=false;
-                alerte=partiel.Count!=0?"Lecture partielle • "+string.Join(", ",partiel):
-                    machine.Radeon?"":"Suivi local. Envoi Radeon indisponible.";
+                alerte=partiel.Count!=0?"partial":machine.Radeon?"":"noRadeon";
                 Actualiser();
                 var r=etat.Suivant(DateTime.UtcNow);
-                if(r!=null && machine.Radeon && !panne && Transmission.SessionDisponible())
+                if(r!=null && !quitterApres && machine.Radeon && !panne && Transmission.SessionDisponible())
                 {
                     if(DateTime.UtcNow-r.Quand>TimeSpan.FromHours(48))
                         etat.Reporter(r,DateTime.UtcNow,"Incident ancien.",false);
                     else if(!NetworkInterface.GetIsNetworkAvailable())
                     {
                         r.ProchainEssai=DateTime.UtcNow.AddMinutes(3);
-                        r.Note="Réseau indisponible. Reprise automatique à la reconnexion.";
+                        r.CodeNote="network";r.Note="Réseau indisponible. Reprise automatique à la reconnexion.";
                     } else await Transmettre(r);
                     if(arret)return;
                     Sauver();Actualiser();
                 }
-            } catch(Exception e) {
+            } catch(Exception) {
                 if(arret)return;
-                if(!panne)alerte="Lecture temporairement indisponible ("+e.GetBaseException().GetType().Name+").";
+                if(!panne)alerte="partial";
                 Actualiser();
-            } finally {prochain=DateTime.UtcNow.AddSeconds(12); occupe=false;}
+            } finally {prochain=DateTime.UtcNow.AddSeconds(12); occupe=false;if(quitterApres)Fermer();}
         }
         async Task Transmettre(Rapport r)
         {
             var b=r.Composer();
-            r.Note="Vérification du pilote et remplissage du formulaire AMD.";
+            r.CodeNote="prepare";r.Note="Vérification du pilote et remplissage du formulaire AMD.";
             Actualiser();
             try
             {
@@ -292,25 +327,39 @@ namespace Sentinelle
                 if(arret)return;
                 if(e.GetBaseException() is DejaReserve doublon){
                     r.Etat=Statut.AVerifier;
-                    r.Note=doublon.Message;
+                    r.CodeNote="duplicate";r.Note=doublon.Message;
                 }else if(e.GetBaseException() is FormulaireOccupe attente && r.Etat==Statut.EnAttente && r.Tentative==default){
-                    r.Note=attente.Message;
+                    r.CodeNote="busy";r.Note=attente.Message;
                     r.ProchainEssai=DateTime.UtcNow.AddMinutes(1);
                 }else if(r.Tentative!=default){
                     r.Etat=Statut.AVerifier;
-                    r.Note="Envoi incertain. Aucun renvoi automatique pour éviter un doublon.";
+                    r.CodeNote="noRetry";r.Note="Envoi incertain. Aucun renvoi automatique pour éviter un doublon.";
                 } else {
                     string raison=e.GetBaseException() is InvalidOperationException ex?ex.Message:"Formulaire AMD indisponible.";
                     etat.Reporter(r,DateTime.UtcNow,raison,true);
                 }
             }
             if(r.Etat!=Statut.EnAttente && r.Etat!=Statut.Local)
-                Notifier(r.Raison+". "+r.Note,r.Etat==Statut.Confirme?ToolTipIcon.Info:ToolTipIcon.Warning);
+                Notifier(Langue.Titre(r)+". "+Langue.Bilan(r),r.Etat==Statut.Confirme?ToolTipIcon.Info:ToolTipIcon.Warning);
         }
         void Fermer()
         {
             if(arret)return;
+            if(mises.Prete!=null && (mises.Auto || redemarrer)){
+                if(occupe){
+                    if(!quitterApres)Notifier(T("updateWait"));
+                    quitterApres=true;
+                    return;
+                }
+                quitterApres=false;
+                try{Sauver();Installation.Preparer(mises.Prete,redemarrer);}
+                catch{
+                    MessageBox.Show(vue,T("updateFail"),"Sentinelle",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                    if(redemarrer){redemarrer=false;return;}
+                }
+            }
             arret=true;horloge.Stop();
+            mises.Dispose();
             try{disque.Sauver(etat);}catch{}
             icone.Visible=false;
             ExitThread();
@@ -320,6 +369,7 @@ namespace Sentinelle
             if(disposing)
             {
                 arret=true;
+                mises.Dispose();
                 horloge.Dispose();
                 icone.Visible=false;
                 icone.ContextMenuStrip?.Dispose();

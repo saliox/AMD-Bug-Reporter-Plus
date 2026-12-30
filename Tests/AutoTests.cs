@@ -113,7 +113,7 @@ internal static class AutoTests
         sample.Jeu="jeu.exe";
         var rapport=new Rapport();
         rapport.Ajouter(sample);
-        Ok(rapport.Composer().Jeu=="jeu.exe" && rapport.Composer().Etapes.Contains("Lien non établi"),"attribution prudente du jeu");
+        Ok(rapport.Composer().Jeu=="jeu.exe" && rapport.Composer().Etapes.Contains(Langue.T("unclear")),"attribution prudente du jeu");
         var attente=Registre.Neuf(t.AddSeconds(-1),true);
         attente.Integrer(new[]{sample},m,t);
         for(int i=0;i<4;i++) attente.Reporter(attente.Rapports[0],t,"Remplissage impossible.",true);
@@ -133,7 +133,7 @@ internal static class AutoTests
         Ok(panneau.Rapports.Count==5 && ReperesLocaux.Periodes(panneau.Rapports)==3,"trois périodes pour cinq délais");
         var ecran=new Rapport{Quand=t};ecran.Ajouter(TraceDe(Wer("1a8")));
         var index=new ReperesLocaux(); index.Hdr.Add(t.AddSeconds(44));index.Redemarrages.Add(t.AddSeconds(150));
-        Ok(index.Contexte(ecran,panneau.Rapports).Contains("HDR") && index.Contexte(ecran,panneau.Rapports).Contains("redémarrage"),"contexte écran noir");
+        Ok(index.Contexte(ecran,panneau.Rapports).Contains("HDR") && index.Contexte(ecran,panneau.Rapports).Contains(Langue.T("restart")),"contexte écran noir");
         Ok(!ecran.Composer().ToString().Contains("HDR")&&!ecran.Eligible,"contexte sans modification du rapport");
         index.Hdr.Clear();index.Hdr.Add(t.AddMinutes(2));
         Ok(!index.Contexte(ecran,panneau.Rapports).Contains("HDR"),"aucune fausse proximité HDR");
