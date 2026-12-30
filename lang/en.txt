@@ -138,3 +138,5 @@ background=Keep running when I close the window
 trayOnly=Only show the tray icon when closed
 menu=Quick actions
 v151=The Windows app is now AMD Bug Reporter+.exe. Existing shortcuts keep working.
+v152=Pause keeps queued reports local. Improved duplicate detection and delivery status.
+recovery=Settings could not be verified. Monitoring paused. Resume manually.

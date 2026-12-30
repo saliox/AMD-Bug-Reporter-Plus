@@ -212,6 +212,76 @@ internal static class AutoTests
             if(Directory.Exists(Path.Combine(dossier,"tentatives")))Directory.Delete(Path.Combine(dossier,"tentatives"));
             if(Directory.Exists(dossier))Directory.Delete(dossier);
         }
+        // The second event must survive, even inside the 75 second correlation window.
+        var svc=new Evenement{Date=t.AddSeconds(25),Journal="System",Numero=7031,Fournisseur="Service Control Manager"};
+        svc.Champs["param1"]="AMD Crash Defender Service";
+        var pause=Registre.Neuf(t.AddSeconds(-1),true);
+        pause.Integrer(new[]{TraceDe(Wer("141"))},m,t);
+        pause.Suspendre(true,t.AddSeconds(2));
+        pause.Suspendre(false,t.AddSeconds(20));
+        pause.Integrer(new[]{TraceDe(svc)},m,svc.Date);
+        Ok(pause.Suivant(t.AddSeconds(70))?.Quand==svc.Date && pause.Rapports.Count==2,"isoler les reprises proches");
+        var fin=Registre.Neuf(t.AddSeconds(-1),true);
+        fin.Integrer(new[]{TraceDe(Wer("141"))},m,t);
+        fin.Marquer(fin.Suivant(t.AddSeconds(36)),t.AddSeconds(36));
+        svc.Date=t.AddSeconds(50);
+        fin.Integrer(new[]{TraceDe(svc)},m,svc.Date);
+        Ok(fin.Rapports.Any(j=>j.Signaux.Contains(TraceDe(svc).Cle) && j.Etat==Statut.Local)
+            && fin.Suivant(t.AddMinutes(5))==null,"complément local après tentative");
+        var stop=Registre.Neuf(t.AddSeconds(-1),true);
+        var stop2=Wer("119");stop2.Date=t.AddMinutes(5);stop2.Champs["EventName"]="BlueScreen";
+        stop2.Champs["AttachedFiles"]=z.Champs["AttachedFiles"]=@"Z:\Samples\051524-12345-01.dmp";
+        stop.Integrer(new[]{TraceDe(z),TraceDe(stop2)},m,stop2.Date);
+        Ok(stop.Rapports.Count==1,"réédition du même minidump");
+        stop2.Champs["ReportId"]=Guid.NewGuid().ToString();
+        stop2.Champs["AttachedFiles"]=@"Z:\Samples\051524-12345-02.dmp";
+        stop.Integrer(new[]{TraceDe(stop2)},m,stop2.Date);
+        Ok(stop.Rapports.Count==2,"arrêts distincts du même code");
+        var differe=Registre.Neuf(t.AddSeconds(75),true);
+        var arrive=Wer("141");arrive.Date=t.AddMinutes(2);
+        differe.Integrer(new[]{TraceDe(arrive)},m,arrive.Date);
+        arrive.Champs["AttachedFiles"]=racine+".dmp";
+        differe.Integrer(new[]{TraceDe(arrive)},m,arrive.Date);
+        Ok(differe.Suivant(t.AddMinutes(3))==null,"preuve ancienne arrivée après la mise en file");
+        var tard=Registre.Neuf(t.AddSeconds(-1),true);
+        tard.Suspendre(true,t.AddSeconds(5));
+        tard.Suspendre(false,t.AddSeconds(80));
+        var annuaire=Wer("141",arrive.Champ("ReportId"));annuaire.Date=t.AddSeconds(125);
+        tard.Integrer(new[]{TraceDe(annuaire)},m,annuaire.Date);
+        tard.Integrer(new[]{TraceDe(arrive)},m,annuaire.Date);
+        Ok(tard.Suivant(t.AddMinutes(3))==null,"preuve antérieure à la reprise");
+        var pression=Registre.Neuf(t.AddSeconds(-1),true);
+        pression.Integrer(Enumerable.Range(0,201).Select(i=>TraceDe(Wer("141"))),m,t);
+        Ok(pression.Rapports.Count==201,"aucune éviction en attente");
+        foreach(var texte in new[]{"Your report was sent to AMD but rejected.","To have your report sent to AMD, press Send."})
+            Ok(Transmission.Interpreter(texte)!=Statut.Confirme,"consigne ou refus");
+        a.Champs["AppName"]="RadeonSoftware.exe";a.Champs["ModuleName"]="nvwgf2umx.dll";
+        Ok(!TraceDe(a).Eligible,"pilote concurrent");
+        var bac=Path.Combine(Path.GetTempPath(),"AMD-Test-"+Guid.NewGuid().ToString("N"));
+        var profil=new Stockage(bac);
+        try {
+            var actif=Registre.Neuf(t,true);
+            actif.Integrer(new[]{TraceDe(Wer("141"))},m,t);
+            profil.Sauver(actif);
+            File.WriteAllText(profil.Fichier,File.ReadAllText(profil.Fichier).Replace("<VersionFile>1</VersionFile>",""));
+            var migration=profil.Charger();
+            Ok(migration.Automatique && migration.Rapports.Single().Etat==Statut.Local &&
+                migration.Suivant(t.AddMinutes(2))==null,"migration de la file 1.5.1");
+            migration.Integrer(new[]{TraceDe(svc)},m,svc.Date);
+            Ok(migration.Suivant(t.AddMinutes(3))?.Quand==svc.Date,"les nouvelles fiches restent distinctes");
+            actif.Basculer(false,t.AddMinutes(1));
+            using(var bloque=new FileStream(profil.Fichier+".tmp",FileMode.CreateNew,FileAccess.Write,FileShare.None)){
+                try{profil.Sauver(actif);}catch(IOException){}
+            }
+            Ok(!profil.Charger().Automatique && profil.Charger().SuiviSuspendu,"révocation interrompue");
+            profil.Sauver(actif);
+            File.WriteAllText(profil.Fichier,"<Sentinelle>");
+            var repare=profil.ChargerOuCreer(t);
+            Ok(!repare.Automatique && repare.SuiviSuspendu && Directory.GetFiles(bac,"*.bak").Length==1,"sauvegarde du profil illisible");
+        } finally {
+            foreach(var fichier in Directory.GetFiles(bac))File.Delete(fichier);
+            Directory.Delete(bac);
+        }
         BancConfirmation.Executer(Ok);
         Console.WriteLine("OK • "+nb+" contrôles locaux réussis");
     }

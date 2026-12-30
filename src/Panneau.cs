@@ -51,9 +51,9 @@ namespace AmdBugReporter
             }
             if(infos){
                 Ligne(Langue.Version+"    ·    "+T("current"),true);
+                Ligne(T("v152"));
+                Ligne("1.5.1",true);
                 Ligne(T("v151"));
-                Ligne("1.5.0",true);
-                Ligne(T("v15"));
                 var opt=new CheckBox{Name="maj",Text=T("updateAuto"),Checked=mises?.Auto??true,
                     Bounds=new Rectangle(24,y,510,28),ForeColor=ForeColor,Font=new Font("Segoe UI",10.2f,FontStyle.Bold)};
                 Controls.Add(opt);

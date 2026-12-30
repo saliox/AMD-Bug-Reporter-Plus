@@ -138,3 +138,5 @@ background=Działaj po zamknięciu okna
 trayOnly=Po zamknięciu tylko ikona w zasobniku
 menu=Szybkie działania
 v151=Aplikacja Windows ma teraz nazwę AMD Bug Reporter+.exe. Skróty nadal działają.
+v152=Po wstrzymaniu oczekujące raporty zostają na komputerze. Lepsze wykrywanie duplikatów i potwierdzeń.
+recovery=Nie zweryfikowano ustawień. Monitorowanie wstrzymane. Wznów ręcznie.

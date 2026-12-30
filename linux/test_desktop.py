@@ -38,6 +38,9 @@ assert window.on_close() and not window.closed
 window.present()
 choose("trayOnly")
 assert not window.store.tray_only
+window.filter.set_active_id("reset")
+draw()
+assert "GFX" in window.body.get_text()
 window.filter.set_active_id("memoryFault")
 draw()
 assert len(window.rows.get_children()) == 1

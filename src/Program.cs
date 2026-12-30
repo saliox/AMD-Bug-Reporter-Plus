@@ -22,7 +22,7 @@ using static AmdBugReporter.Langue;
 #endif
 [assembly: AssemblyMetadata("Licence","Licence AMD Bug Reporter+ de diffusion gratuite 1.0")]
 [assembly: AssemblyDescription("Surveillance des incidents AMD et signalement des incidents graphiques Radeon")]
-[assembly: AssemblyVersion("1.5.1.0")]
+[assembly: AssemblyVersion("1.5.2.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace AmdBugReporter
@@ -55,7 +55,12 @@ namespace AmdBugReporter
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             if(args.Length==1 && args[0]=="--controle-version")return Installation.Controle();
-            if(args.Length>0 && args[0]=="--appliquer")return Installation.Appliquer(args);
+            if(args.Length>0 && args[0]=="--appliquer"){
+                int resultat=Installation.Appliquer(args);
+                if(resultat>=3 && args[3]=="restart")
+                    MessageBox.Show(T("updateFail"),Langue.Produit,MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                return resultat;
+            }
             using var unique=new Mutex(true,@"Local\SentinelleRadeon.Mono.1",out var premier);
             using var reveil=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\SentinelleRadeon.Vue.1");
             bool fond=args.Contains("--fond");
@@ -64,6 +69,7 @@ namespace AmdBugReporter
                 var stockage=new Stockage();
                 var etat=stockage.ChargerOuCreer(DateTime.UtcNow);
                 Langue.Choisir(etat.LangueInterface);
+                if(etat.Recuperation)MessageBox.Show(T("recovery"),Langue.Produit,MessageBoxButtons.OK,MessageBoxIcon.Warning);
                 using var contexte=new Controleur(stockage,etat,reveil,fond);
                 Application.Run(contexte);
             } catch(Exception) {
@@ -93,6 +99,7 @@ namespace AmdBugReporter
         readonly System.Windows.Forms.Timer horloge=new(){Interval=1200};
         Machine machine;
         DateTime controle, lecture, sauvegarde, prochain, materiel;
+        readonly System.Collections.Generic.Dictionary<string,DateTime> manques=new();
         bool occupe, arret, panne, initial=true;
         string alerte="";
         public Controleur(Stockage stockage,Registre registre,EventWaitHandle signal,bool fond)
@@ -222,6 +229,7 @@ namespace AmdBugReporter
             etat.Suspendre(!etat.SuiviSuspendu,DateTime.UtcNow);
             contexte.Oublier();
             controle=etat.DerniereLecture;
+            manques.Clear();
             prochain=default;
             try{Sauver();alerte="";}catch{}
             Actualiser();
@@ -312,7 +320,10 @@ namespace AmdBugReporter
                     materiel=instant;
                 }
                 var partiel=new System.Collections.Generic.HashSet<string>();
-                var traces=await Task.Run(()=>Detection.Collecter(depuis,machine,s=>partiel.Add(s)));
+                var limites=manques.ToDictionary(p=>p.Key,p=>p.Value);
+                DateTime Reprendre(string canal)=>limites.TryGetValue(canal,out var date)
+                    && date>=etat.RepriseSuivi && date>=instant.AddDays(-30) && date<depuis?date:depuis;
+                var traces=await Task.Run(()=>Detection.Collecter(depuis,machine,s=>partiel.Add(s),Reprendre));
                 if(arret||cycle!=generationSuivi)return;
                 if(etat.Automatique)foreach(var t in traces.Where(t=>t.Quand>=etat.Debut))contexte.Completer(t);
                 var changements=etat.Integrer(traces,machine,DateTime.UtcNow);
@@ -321,13 +332,17 @@ namespace AmdBugReporter
                     if(arret||cycle!=generationSuivi)return;
                     vue.Reperes=reperes;
                 }
-                lecture=controle=etat.DerniereLecture=instant;
+                // Preserve missed intervals without rescanning healthy channels.
+                manques.Clear();
+                foreach(var canal in partiel)manques[canal]=Reprendre(canal);
+                lecture=controle=instant;
+                etat.DerniereLecture=manques.Count==0?instant:manques.Values.Min();
                 if(changements>0 || initial || panne || instant>sauvegarde.AddMinutes(15))Sauver();
                 initial=false;
                 alerte=partiel.Count!=0?"partial":machine.Radeon?"":"noRadeon";
                 Actualiser();
                 var r=etat.Suivant(DateTime.UtcNow);
-                if(r!=null && !quitterApres && machine.Radeon && !panne && Transmission.SessionDisponible())
+                if(!partiel.Contains("Application") && !partiel.Contains("System") && r!=null && !quitterApres && machine.Radeon && !panne && Transmission.SessionDisponible())
                 {
                     if(DateTime.UtcNow-r.Quand>TimeSpan.FromHours(48))
                         etat.Reporter(r,DateTime.UtcNow,"Incident ancien.",false);

@@ -34,8 +34,11 @@ namespace AmdBugReporter
             foreach(ManagementObject c in cartes)
             using(c)
             {
-                if(Convert.ToInt32(c["ConfigManagerErrorCode"])!=0) continue;
                 string pci=Convert.ToString(c["PNPDeviceID"])??"";
+                if(Convert.ToInt32(c["ConfigManagerErrorCode"])!=0){
+                    if(Regex.IsMatch(pci,@"^PCI\\VEN_(10DE|8086)&",RegexOptions.IgnoreCase))autres++;
+                    continue;
+                }
                 if(pci.IndexOf("VEN_1002",StringComparison.OrdinalIgnoreCase)<0){autres++; continue;}
                 m.Radeon=true;
                 if(m.Carte=="" || c["CurrentHorizontalResolution"]!=null)
@@ -102,7 +105,7 @@ namespace AmdBugReporter
             {
                 var utc=d.ToUniversalTime();
                 // Les noms des dumps sont datés à la minute, le journal à la seconde.
-                if(utc<=defaut.AddMinutes(2) && defaut-utc>TimeSpan.FromMinutes(3)) return utc;
+                if(utc<defaut) return utc;
             }
             return defaut;
         }
@@ -148,7 +151,7 @@ namespace AmdBugReporter
                     "installation"=>"Interruption du programme d’installation AMD",
                     _=>blocage?"Blocage d’une application Radeon":"Plantage avec un composant Radeon"
                 };
-                var t=Nouveau(local?produit:"app",source,raison,70,!local && (!wer || id!=""));
+                var t=Nouveau(local?produit:"app",source,raison,70,!local && !AutrePilote.IsMatch(dll) && (!wer || id!=""));
                 t.Application=app;
                 if(Regex.IsMatch(dll,@"^[\w.-]{1,70}\.(dll|exe)$",Options))t.Module=dll;
                 var erreur=Hex(wer?(nom=="APPCRASH"?e.Champ("P7"):""):e.Champ("ExceptionCode"));
@@ -245,7 +248,12 @@ namespace AmdBugReporter
             if(string.IsNullOrEmpty(bsod) || !Regex.IsMatch(bsod,@"^[A-F0-9]{1,8}$"))return null;
             if(!CodeVideo.IsMatch(bsod) && !(bsod=="EA" && preuve))
                 return preuve?Nouveau("inconnu",origine+" 0x"+bsod,"Arrêt de Windows citant un pilote AMD",40,false):null;
-            return Nouveau("arret",origine+" 0x"+bsod,bsod=="116"?"Échec de la récupération du pilote vidéo (TDR)":"Arrêt de Windows avec un code d’erreur graphique",100,!wer || id!="");
+            var arret=Nouveau("arret",origine+" 0x"+bsod,bsod=="116"?"Échec de la récupération du pilote vidéo (TDR)":"Arrêt de Windows avec un code d’erreur graphique",100,!wer || id!="");
+            // Only a precise minidump basename can identify a reissued stop.
+            var mini=Regex.Match(fichiers+" "+e.Champ("param2"),
+                @"(?:^|[\\/\s""])(\d{6}-\d{1,12}-\d{2,4}\.dmp)(?=[\s"",;]|$)",Options);
+            if(mini.Success)arret.Alias="MINIDUMP-"+bsod+"-"+mini.Groups[1].Value.ToUpperInvariant();
+            return arret;
         }
         // Cette source complète le journal lorsque WER diffère ou répète sa publication.
         public static IEnumerable<Trace> FileWer(DateTime depuis,Machine m)
@@ -253,8 +261,7 @@ namespace AmdBugReporter
             var dossier=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),@"Microsoft\Windows\WER\ReportQueue");
             DirectoryInfo[] element;
             try {element=new DirectoryInfo(dossier).GetDirectories("Kernel_*");}
-            catch(UnauthorizedAccessException){yield break;}
-            catch(IOException){yield break;}
+            catch(DirectoryNotFoundException){yield break;}
             foreach(var dir in element)
             {
                 var r=Regex.Match(dir.Name,@"^Kernel_(141|117|142|187|193|1b0|1a8|1b8|21c8)_.+_([a-f0-9-]{36})$",Options);
@@ -266,7 +273,8 @@ namespace AmdBugReporter
                 if(t!=null) yield return t;
             }
         }
-        public static List<Trace> Collecter(DateTime depuis,Machine m,Action<string> indisponible=null)
+        public static List<Trace> Collecter(DateTime depuis,Machine m,Action<string> indisponible=null,
+            Func<string,DateTime> reprise=null)
         {
             var liste=new List<Trace>();
             foreach(var canal in new[]{
@@ -276,8 +284,9 @@ namespace AmdBugReporter
             })
             {
                 string journal=canal.Item1;
+                var debut=reprise?.Invoke(journal)??depuis;
                 string ids=string.Join(" or ",canal.Item2.Split(' ').Select(n=>"EventID="+n));
-                long delta=Math.Max(0,(long)(DateTime.UtcNow-depuis).TotalMilliseconds)+2000;
+                long delta=Math.Max(0,(long)(DateTime.UtcNow-debut).TotalMilliseconds)+2000;
                 var filtre="*[System[TimeCreated[timediff(@SystemTime) <= "+delta+"] and ("+ids+")]]";
                 try{
                     var q=new EventLogQuery(journal,PathType.LogName,filtre){ReverseDirection=true};
@@ -287,21 +296,21 @@ namespace AmdBugReporter
                         using var ev=lecteur.ReadEvent();
                         if(ev==null)break;
                         try{
-                            if(!ev.TimeCreated.HasValue || ev.TimeCreated.Value.ToUniversalTime()<depuis)continue;
+                            if(!ev.TimeCreated.HasValue || ev.TimeCreated.Value.ToUniversalTime()<debut)continue;
                             if(ev.ProviderName is not ("Application Error" or "Application Hang" or "Windows Error Reporting" or "Display" or
                                 "Microsoft-Windows-Kernel-Power" or "Microsoft-Windows-WER-SystemErrorReporting" or "Microsoft-Windows-WHEA-Logger" or
                                 "Microsoft-Windows-Kernel-PnP" or "Service Control Manager" or "MsiInstaller"))continue;
                             var t=Identifier(Evenement.Lire(ev),m);
                             if(t!=null)liste.Add(t);
                         }catch(Exception ex) when(ex is EventLogException or System.Xml.XmlException or FormatException or ArgumentException){
-                            indisponible?.Invoke("Événement illisible");
+                            indisponible?.Invoke(journal);
                         }
                     }
                 }catch(Exception ex) when(ex is EventLogException or UnauthorizedAccessException or System.Security.SecurityException or IOException){
-                    indisponible?.Invoke(journal=="Microsoft-Windows-Kernel-PnP/Configuration"?"Périphériques":journal);
+                    indisponible?.Invoke(journal);
                 }
             }
-            try{liste.AddRange(FileWer(depuis,m));}catch(Exception ex)when(ex is IOException or UnauthorizedAccessException or System.Security.SecurityException){
+            try{liste.AddRange(FileWer(reprise?.Invoke("File WER")??depuis,m));}catch(Exception ex)when(ex is IOException or UnauthorizedAccessException or System.Security.SecurityException){
                 indisponible?.Invoke("File WER");
             }
             return liste.OrderBy(t=>t.Quand).ToList();

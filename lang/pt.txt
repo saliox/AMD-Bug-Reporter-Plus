@@ -138,3 +138,5 @@ background=Continuar ativo ao fechar a janela
 trayOnly=Mostrar apenas o ícone da bandeja ao fechar
 menu=Ações rápidas
 v151=O app do Windows agora se chama AMD Bug Reporter+.exe. Os atalhos continuam funcionando.
+v152=Ao pausar, os relatórios pendentes ficam no PC. Melhor identificação de duplicados e confirmações.
+recovery=Definições não verificadas. Monitorização em pausa. Retome manualmente.

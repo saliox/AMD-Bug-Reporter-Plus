@@ -42,7 +42,9 @@ On launch the app looks back seven days, including earlier boots if the journal 
 
 Local history lives in `$XDG_STATE_HOME/sentinelle/history.json` or `~/.local/state/sentinelle/history.json`. It keeps up to 5,000 signals for 30 days, including timestamps, categories, queue types and shortened hashes used to separate GPUs and boots. Raw messages, process names, command lines and hardware addresses are omitted.
 
-The portable file checks GitHub daily when it is writable, owned by your user and OpenSSL is available. You can turn this off in **What’s new?**. It verifies the signature and version, then tests the new file before replacing the old one. The [release page](https://github.com/saliox/AMD-Bug-Reporter-Plus/releases/latest) also provides checksums and signatures.
+The timeline shows repeated timeouts and groups a reset with its outcome. An unnumbered message stays separate if it could belong to two cards. The app reads up to 12 pages of 5,000 journal lines per scan. A partial-read warning means older events may be missing. If the history cannot be parsed, monitoring pauses. Resuming preserves the old file as a local backup before saving a new history.
+
+The portable file checks GitHub daily when it is writable, owned by your user and OpenSSL is available. You can turn this off in **What’s new?**. It verifies the signature and version, then tests the new file before and after replacement. A failed second startup check restores the previous file. The [release page](https://github.com/saliox/AMD-Bug-Reporter-Plus/releases/latest) also provides checksums and signatures.
 
 ## Build and test
 

@@ -116,7 +116,7 @@ class Dashboard(Gtk.ApplicationWindow):
         self.portable = not demo and updates.eligible(path)
         self.filter_id = "all"
         self.last = None
-        self.warning = ""
+        self.warning = "" if self.store.saved else "diskError"
         self.selected = None
         self.busy = self.updating = self.closed = False
         self.ready = None
@@ -322,8 +322,11 @@ class Dashboard(Gtk.ApplicationWindow):
             self.icons.cleanup()
 
     def save(self):
-        if not self.demo and not self.store.save():
-            self.warning = "diskError"
+        if not self.demo:
+            if not self.store.save():
+                self.warning = "diskError"
+            elif self.warning == "diskError":
+                self.warning = ""
 
     def set_language(self, widget):
         code = widget.get_active_id()
@@ -339,7 +342,7 @@ class Dashboard(Gtk.ApplicationWindow):
 
     def update_status_bar(self):
         t = self.t
-        key = self.warning or ("demo" if self.demo else "monitor" if self.last else "starting")
+        key = "recovery" if self.store.damaged else self.warning or ("demo" if self.demo else "monitor" if self.last else "starting")
         if self.store.paused and self.warning != "diskError":
             self.status.set_text("●  " + t("paused"))
             self.time.set_text(t("resumeMonitor") + "   ·   ☰")
@@ -358,17 +361,20 @@ class Dashboard(Gtk.ApplicationWindow):
         for row in self.rows.get_children():
             row.destroy()
         current = None
+        def category(name):
+            if name in ("timeout", "memoryFault"):
+                return name
+            return "reset" if name in ("reset", "resetFailed", "restored") else "failure"
+
         for incident in group(self.store.events):
             kind = primary(incident)
-            category = kind if kind in ("timeout", "memoryFault") else (
-                "reset" if kind in ("reset", "resetFailed", "restored") else "failure")
-            if self.filter_id not in ("all", category):
+            if self.filter_id != "all" and not any(category(e.kind) == self.filter_id for e in incident):
                 continue
             row = Gtk.ListBoxRow()
             row.incident = incident
             content = box(False, 10)
             row.add(content)
-            symbol = put(content, label("!" if category != "reset" else "↻", "dot", align=.5))
+            symbol = put(content, label("!" if category(kind) != "reset" else "↻", "dot", align=.5))
             symbol.set_size_request(32, 32)
             symbol.set_valign(Gtk.Align.CENTER)
             summary = put(content, box(True, 4), True)
@@ -379,7 +385,7 @@ class Dashboard(Gtk.ApplicationWindow):
             date = datetime.fromtimestamp(incident[0].us / 1e6)
             put(summary, label(date.strftime("%d %b   ·   %H:%M"), "muted"))
             self.rows.add(row)
-            if incident[0].us == self.selected:
+            if incident[0] == self.selected:
                 current = row
         self.count.set_text(str(len(self.rows.get_children())))
         self.rows.show_all()
@@ -397,7 +403,7 @@ class Dashboard(Gtk.ApplicationWindow):
             self.heading.set_text(t("noResults" if self.store.events else "empty"))
             self.body.set_text(t("pauseHelp" if self.store.paused else self.warning or ("changeFilter" if self.store.events else "next")))
             return
-        self.selected = row.incident[0].us
+        self.selected = row.incident[0]
         kind = primary(row.incident)
         self.heading.set_text(t("gpuTitle" if kind == "timeout" else kind))
         self.body.set_text(report(row.incident, t))
@@ -417,6 +423,9 @@ class Dashboard(Gtk.ApplicationWindow):
         if (self.portable and self.store.auto and self.store.saved and now >= self.retry_after
                 and not 0 <= now - self.store.checked < DAY):
             self.check()
+        if not self.store.saved and not self.store.damaged:
+            self.save()
+            self.update_status_bar()
         if self.store.paused:
             return True
         generation = self.scan_generation
@@ -434,7 +443,8 @@ class Dashboard(Gtk.ApplicationWindow):
                 self.warning = "journalError"
             else:
                 found, partial = result
-                self.last = now
+                if not partial:
+                    self.last = now
                 self.warning = "partialLinux" if partial else ""
                 self.store.merge(found, now)
                 if old != self.store.events:

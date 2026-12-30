@@ -28,7 +28,7 @@ class MonitorTest(unittest.TestCase):
             ("amdgpu 0000:03:00.0: amdgpu: ring gfx_0.0.0 timeout, signaled seq=12", "timeout"),
             ("[drm:amdgpu_job_timedout [amdgpu]] *ERROR* ring sdma0 timeout", "timeout"),
             ("amdgpu: GPU reset begin!", "reset"),
-            ("amdgpu: GPU reset succeeded, trying to resume", "restored"),
+            ("amdgpu: GPU reset succeeded, trying to resume", "reset"),
             ("amdgpu: GPU reset failed, -1", "resetFailed"),
             ("amdgpu: [gfxhub0] no-retry page fault (src_id:0 ring:4)", "memoryFault"),
             ("amdgpu: VM_L2_PROTECTION_FAULT_STATUS:0x0", "memoryFault"),
@@ -39,6 +39,62 @@ class MonitorTest(unittest.TestCase):
         ]:
             with self.subTest(message=message):
                 self.assertEqual(decode(sample(message)).kind, key)
+
+    def test_reset_outcome(self):
+        for text, kind in [("GPU reset(1) succeeded!", "restored"), ("GPU reset(2) failed", "resetFailed"),
+                           ("GPU reset end with ret = -5", "resetFailed"), ("GPU reset end with ret = 0", "restored")]:
+            self.assertEqual(classify("amdgpu: " + text)[0], kind)
+        rows = [decode(sample("amdgpu: " + msg)) for msg in
+                ("GPU reset succeeded!", "ring gfx timeout", "GPU reset begin!")]
+        self.assertEqual([x.kind for x in group(rows)[0]], ["timeout", "reset", "restored"])
+        rows.append(decode(sample("amdgpu: GPU reset(1) failed", 1)))
+        self.assertEqual(primary(group(rows)[0]), "resetFailed")
+
+    def test_ambiguous_gpu_and_repeated_timeouts(self):
+        a = decode(sample("amdgpu 0000:03:00.0: ring gfx timeout"))
+        b = decode(sample("amdgpu 0000:04:00.0: ring gfx timeout", 2))
+        middle = decode(sample("amdgpu: GPU reset begin", 1))
+        self.assertIn([middle], group([a, middle, b]))
+        self.assertEqual(len(group([a, middle])), 1)
+        repeated = [decode(sample("amdgpu: ring gfx timeout", i)) for i in range(3)]
+        self.assertEqual(report(group(repeated)[0], str).count("timeout"), 3)
+
+    def test_storage_recovers(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "state.json"
+            h = History(path)
+            with patch("amd_bug_reporter.monitor.NamedTemporaryFile", side_effect=OSError):
+                self.assertFalse(h.save())
+            self.assertTrue(h.save())
+            self.assertTrue(h.saved)
+            path.write_text("{")
+            h.load()
+            self.assertTrue(h.paused)
+            self.assertFalse(h.save())
+            h.pause(False, NOW)
+            self.assertTrue(h.save())
+            self.assertEqual(next(Path(d).glob("*.bak")).read_text(), "{")
+            path.write_text(json.dumps({"events": [[NOW * 1000000, "a"*16, [], "timeout", ""], None]}))
+            restored = History(path)
+            restored.load()
+            self.assertEqual(restored.events, [])
+
+    def test_paged_journal(self):
+        def read(args, **opts):
+            if "--output-fields=PRIORITY" in args:
+                return subprocess.CompletedProcess(args, 0, b"{}", b"")
+            self.assertIn("--reverse", args)
+            page = next((i for i in args if i.startswith("--cursor=")), None)
+            start = int(page.split("=")[1]) if page else 0
+            rows = []
+            for i in range(start, min(start + 5000, 5001)):
+                row = json.loads(sample("amdgpu: GPU reset begin!" if i == 5000 else "amdgpu: init", -i))
+                row["__CURSOR"] = str(i)
+                rows.append(json.dumps(row).encode())
+            return subprocess.CompletedProcess(args, 0, b"\n".join(rows), b"")
+        rows, partial = read_journal(NOW - 6000, read)
+        self.assertFalse(partial)
+        self.assertEqual([e.kind for e in rows], ["reset"])
 
     def test_irrelevant_messages(self):
         for line in ["i915: GPU reset begin", "NVRM: GPU hang", "amdgpu: ring gfx uses VM inv eng 2",
@@ -144,6 +200,13 @@ class MonitorTest(unittest.TestCase):
             self.assertEqual(len(rows), 3)
             self.assertEqual(len(group(rows)), 1)
             self.assertEqual(read_journal(NOW + 100, fixture), ([], False))
+            with patch("amd_bug_reporter.monitor.LIMIT", 2):
+                recent, partial = read_journal(NOW - 1, fixture)
+                self.assertTrue(partial)
+                self.assertEqual(recent, rows[-2:])
+                page, partial = read_journal(NOW + 1, fixture)
+                self.assertFalse(partial)
+                self.assertEqual(page, rows[-2:])
 
 
 class UpdatesTest(unittest.TestCase):
@@ -190,6 +253,12 @@ class UpdatesTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     updates.install(path, ("2.0.0", b"new", b"fixture"))
                 self.assertEqual(path.read_bytes(), b"old")
+                test.side_effect = [subprocess.CompletedProcess([], 0, b"2.0.0"),
+                                    subprocess.TimeoutExpired("startup", 15)]
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    updates.install(path, ("2.0.0", b"new", b"fixture"))
+                self.assertEqual(path.read_bytes(), b"old")
+                test.side_effect = None
                 test.return_value.stdout = b"2.0.0"
                 updates.install(path, ("2.0.0", b"new", b"fixture"))
                 self.assertEqual(path.read_bytes(), b"new")

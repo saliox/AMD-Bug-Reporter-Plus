@@ -138,3 +138,5 @@ background=Resta attivo alla chiusura
 trayOnly=Alla chiusura mostra solo l’icona di notifica
 menu=Azioni rapide
 v151=Su Windows l’app ora si chiama AMD Bug Reporter+.exe. I collegamenti restano validi.
+v152=In pausa i report in attesa restano sul PC. Migliorato il riconoscimento di duplicati e conferme.
+recovery=Impostazioni non verificate. Monitoraggio in pausa. Riprendilo manualmente.

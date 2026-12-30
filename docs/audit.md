@@ -26,6 +26,14 @@ On a system with multiple GPU brands, a generic graphics error is insufficient. 
 - AMD Bug Reporter+ records an attempt before clicking Send. An ambiguous response is left unconfirmed and is never retried automatically. This protects against repeat attempts after a restart. AMD Bug Reporter+ cannot see reports sent manually or independently verify delivery to AMD.
 - **Report a bug** opens a public form for problems with AMD Bug Reporter+. It passes only the application version. Review anything you write before posting.
 
+## When evidence arrives late
+
+Reports waiting in a pre-1.5.2 queue stay on this PC after upgrading. Your previous choice for new reports is kept. Pausing permanently removes queued reports from automatic submission. After you resume, new events cannot reactivate those reports. A later Windows record can move a queued incident to local review if it predates your consent. If Windows supplies only a minute timestamp, the app uses the beginning of that minute.
+
+A repeated blue screen with the same stop code and precise minidump name counts only once while its identifier is retained. Without a common identifier, different publications can still be hard to correlate. A new signal close to an attempted report is recorded separately for local review. The 200-item history limit does not remove pending work.
+
+If Windows cannot finish saving a pause or revocation after recording the interruption marker, monitoring starts paused and reporting is disabled. A damaged history file is backed up alongside the original location before starting a fresh paused profile. Keep backups private.
+
 ## How updates work
 
 AMD Bug Reporter+ checks the public GitHub release page through its API. These requests expose the usual connection information, including your IP address. AMD Bug Reporter+ sends no incident data, account information or device identifiers. Switch off **Automatic updates from GitHub** in **What’s new?** for manual checks only.

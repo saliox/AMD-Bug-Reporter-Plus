@@ -138,3 +138,5 @@ background=Rester actif à la fermeture de la fenêtre
 trayOnly=Garder seulement l’icône près de l’horloge
 menu=Actions rapides
 v151=L’application Windows s’appelle désormais AMD Bug Reporter+.exe. Tes raccourcis restent valides.
+v152=La pause garde les rapports en attente sur ce PC. Meilleure détection des doublons et des confirmations.
+recovery=Réglages incertains. Suivi en pause. Reprends-le manuellement.

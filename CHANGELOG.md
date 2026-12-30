@@ -1,5 +1,13 @@
 # What's new in AMD Bug Reporter+
 
+## [1.5.2](https://github.com/saliox/AMD-Bug-Reporter-Plus/releases/tag/v1.5.2)
+
+**Windows** keeps canceled reports on your PC after a pause. It recognizes repeat reports for the same blue screen when a precise minidump is available. Late evidence can stop a queued report, and ambiguous replies from AMD no longer count as confirmation. Pending reports from earlier versions stay local when you upgrade. Your automatic reporting preference still applies to new eligible incidents.
+
+**Linux** shows repeated timeouts and distinguishes a GPU reset in progress from a completed recovery. Large journals are read in pages. The portable updater restores the previous file if the installed copy fails its startup check.
+
+On both platforms, an unreadable history file is preserved and monitoring pauses for review. No manual report is submitted for you on Linux.
+
 ## [1.5.1](https://github.com/saliox/AMD-Bug-Reporter-Plus/releases/tag/v1.5.1)
 
 The GitHub repository and Windows download now match the app name. For a fresh install, open `AMD Bug Reporter+.exe`. Automatic updates keep existing file paths, shortcuts, settings and incident history.

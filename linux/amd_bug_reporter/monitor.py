@@ -1,6 +1,7 @@
 """Read the kernel journal. Keep only dates, categories and grouping keys."""
 from __future__ import annotations
 
+from collections import Counter, defaultdict
 import hashlib
 import json
 import os
@@ -15,7 +16,7 @@ from tempfile import NamedTemporaryFile
 WINDOW = 30 * 1_000_000
 DAY = 86400
 LIMIT = 5000
-KINDS = ("timeout", "memoryFault", "resetFailed", "reset", "firmware", "initFailed",
+KINDS = ("resetFailed", "timeout", "memoryFault", "reset", "firmware", "initFailed",
          "driverTimeout", "failure", "restored")
 # Accept kernel driver prefixes, never the name of a userspace process in a message.
 PREFIX = re.compile(
@@ -36,7 +37,11 @@ def classify(message):
         kind = "memoryFault"
     elif re.search(r"(?:gpu|asic|ring) reset.*(?:fail|timeout|error)|failed to reset (?:gpu|asic)", s):
         kind = "resetFailed"
-    elif re.search(r"gpu reset (?:succeeded|successful|completed)|gpu recovery succeeded", s):
+    elif result := re.search(r"gpu reset end with ret\s*=\s*(-?\d+)\b", s):
+        kind = "restored" if result[1] == "0" else "resetFailed"
+    elif "trying to resume" in s and "gpu reset" in s:
+        kind = "reset"
+    elif re.search(r"gpu reset(?:\(\d+\))? (?:succeeded|successful|completed)\b|gpu recovery succeeded", s):
         kind = "restored"
     elif re.search(r"gpu reset (?:begin|start|required)|gpu hang\b|gpu recovery begin", s):
         kind = "reset"
@@ -67,6 +72,7 @@ class Event:
 
     def valid(self):
         return (type(self.us) is int and 0 < self.us < 4102444800000000
+                and all(isinstance(v, str) for v in (self.boot, self.device, self.kind, self.queue))
                 and re.fullmatch("[0-9a-f]{16}", self.boot)
                 and (not self.device or re.fullmatch("[0-9a-f]{16}", self.device))
                 and self.kind in KINDS and self.queue in
@@ -93,20 +99,39 @@ def decode(raw):
     return None
 
 
+def chronological(events):
+    # For equal wall-clock timestamps, show the symptom before its outcome.
+    phase = {"reset": 1, "resetFailed": 2, "restored": 3}
+    return sorted(set(events), key=lambda e: (e.us, e.boot, phase.get(e.kind, 0), e.device, e.kind, e.queue))
+
+
 def group(events):
     # A reset and its completion belong to one incident. Never merge across boots
     # or two named GPUs. Leave an ambiguous, unnumbered record separate.
     result = []
     active = {}
-    for e in sorted(set(events)):
+    rows = chronological(events)
+    # Look both ways before assigning an unnumbered line. A second GPU
+    # can appear later in the same time window.
+    nearby = defaultdict(Counter)
+    left = right = 0
+    for e in rows:
+        while right < len(rows) and rows[right].us <= e.us + WINDOW:
+            row = rows[right]
+            if row.device:
+                nearby[row.boot][row.device] += 1
+            right += 1
+        while rows[left].us < e.us - WINDOW:
+            row = rows[left]
+            if row.device:
+                devices = nearby[row.boot]
+                devices[row.device] -= 1
+                if not devices[row.device]:
+                    del devices[row.device]
+            left += 1
         active = {k: v for k, v in active.items() if e.us - v[0].us <= WINDOW and k[0] == e.boot}
-        key = (e.boot, e.device)
-        if key not in active and len(active) == 1:
-            prior = next(iter(active))
-            if not prior[1] and e.device:
-                active[key] = active.pop(prior)
-            elif not e.device:
-                key = prior
+        choices = nearby[e.boot]
+        key = (e.boot, e.device or (next(iter(choices)) if len(choices) == 1 else ""))
         if key not in active or (active[key][-1].kind == "restored" and e.kind not in ("restored", "resetFailed")):
             active[key] = []
             result.append(active[key])
@@ -121,14 +146,10 @@ def primary(incident):
 def report(incident, tr):
     first = datetime.fromtimestamp(incident[0].us / 1e6).astimezone()
     lines = ["Linux · AMDGPU", first.isoformat(sep=" ", timespec="seconds"), ""]
-    seen = set()
     for event in incident:
-        pair = event.kind, event.queue
-        if pair not in seen:
-            seen.add(pair)
-            stamp = datetime.fromtimestamp(event.us / 1e6).strftime("%H:%M:%S")
-            label = tr(event.kind) + (" · " + event.queue.upper() if event.queue else "")
-            lines.append(f"{stamp}   {label}")
+        stamp = datetime.fromtimestamp(event.us / 1e6).strftime("%H:%M:%S")
+        label = tr(event.kind) + (" · " + event.queue.upper() if event.queue else "")
+        lines.append(f"{stamp}   {label}")
     return "\n".join(lines + ["", tr("cause")])
 
 
@@ -154,10 +175,30 @@ def read_journal(since, run=subprocess.run):
     # With insufficient permissions journalctl can return success and no data.
     if not any(row.startswith(b"{") for row in invoke(["-n", "1", "--output-fields=PRIORITY"])):
         raise JournalError
-    lines = invoke(["--since=@" + str(int(since)), "--output-fields=MESSAGE,_TRANSPORT",
-                    "--grep=amdgpu", "--case-sensitive=no", "-n", str(LIMIT)])
-    events = [event for row in lines if (event := decode(row)) is not None]
-    return events, len(lines) >= LIMIT
+    # Read newest first. Include the boundary cursor in the next page, since
+    # multiple kernel messages can have the same timestamp. Never persist it.
+    options = ["--output-fields=MESSAGE,_TRANSPORT",
+               "--grep=amdgpu", "--case-sensitive=no", "--reverse", "-n", str(LIMIT)]
+    events = set()
+    cursor = None
+    for _ in range(12):
+        start = "--cursor=" + cursor if cursor else "--since=@" + str(int(since))
+        lines = invoke(options + [start])
+        events.update(event for row in lines if (event := decode(row)) is not None
+                      and event.us >= int(since) * 1_000_000)
+        if len(lines) < LIMIT:
+            return chronological(events)[-LIMIT:], len(events) > LIMIT
+        try:
+            oldest = json.loads(lines[-1])
+            if int(oldest["__REALTIME_TIMESTAMP"]) < int(since) * 1_000_000:
+                return chronological(events)[-LIMIT:], len(events) > LIMIT
+            boundary = oldest["__CURSOR"]
+        except (ValueError, KeyError, TypeError):
+            break
+        if not isinstance(boundary, str) or not boundary or boundary == cursor:
+            break
+        cursor = boundary
+    return chronological(events)[-LIMIT:], True
 
 
 def state_path():
@@ -179,12 +220,19 @@ class History:
         self.background = True
         self.tray_only = True
         self.saved = True
+        self.damaged = False
 
     def load(self):
         try:
             data = json.loads(self.path.read_text(encoding="utf-8"))
-            events = [Event(*row) for row in data["events"]]
-            self.events = [e for e in events if e.valid()]
+            if not isinstance(data["events"], list) or type(data.get("paused", False)) is not bool:
+                raise ValueError("Invalid history")
+            self.events = []
+            for row in data["events"]:
+                if isinstance(row, list) and len(row) == 5:
+                    event = Event(*row)
+                    if event.valid():
+                        self.events.append(event)
             self.language = str(data.get("language", ""))
             self.checked = int(data.get("checked", 0))
             self.auto = data.get("auto") is not False
@@ -194,22 +242,31 @@ class History:
             self.tray_only = data.get("tray_only") is not False
         except FileNotFoundError:
             pass
-        except (OSError, ValueError, TypeError, KeyError):
-            self.saved = False
+        except (OSError, ValueError, TypeError, KeyError, OverflowError):
+            self.saved = self.auto = False
+            self.damaged = self.paused = True
         self.merge([], time.time())
 
     def merge(self, new, now):
         low, high = (now - 30 * DAY) * 1e6, (now + 300) * 1e6
         recent = () if self.paused else (e for e in new if e.us >= self.resume_at)
-        self.events = sorted(e for e in set(self.events).union(recent) if low <= e.us <= high)[-LIMIT:]
+        self.events = chronological(e for e in set(self.events).union(recent) if low <= e.us <= high)[-LIMIT:]
 
     def pause(self, value, now):
         if self.paused and not value:
+            if self.damaged:
+                # Preserve the original before explicit recovery via Resume.
+                try:
+                    backup = self.path.with_name(self.path.name + "." + str(time.time_ns()) + ".bak")
+                    self.path.rename(backup)
+                except OSError:
+                    return
+                self.damaged = False
             self.resume_at = int(now * 1e6)
         self.paused = value
 
     def save(self):
-        if not self.saved:
+        if self.damaged:
             return False
         payload = dict(language=self.language, auto=self.auto, checked=self.checked,
                        paused=self.paused, resume_at=self.resume_at,
@@ -224,6 +281,7 @@ class History:
                 file.flush()
                 os.fsync(file.fileno())
             tmp.replace(self.path)
+            self.saved = True
             return True
         except OSError:
             self.saved = False

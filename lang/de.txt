@@ -138,3 +138,5 @@ background=Beim Schließen weiterlaufen
 trayOnly=Beim Schließen nur das Infobereichssymbol anzeigen
 menu=Schnellzugriff
 v151=Die Windows-App heißt jetzt AMD Bug Reporter+.exe. Bisherige Verknüpfungen bleiben gültig.
+v152=Bei einer Pause bleiben offene Berichte lokal. Duplikate und Bestätigungen werden besser erkannt.
+recovery=Einstellungen unklar. Überwachung pausiert. Bitte manuell fortsetzen.

@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -95,8 +96,18 @@ def install(path, package):
             file.flush()
             os.fsync(file.fileno())
         trial.chmod(path.stat().st_mode & 0o755)
-        result = subprocess.run([sys.executable, "-I", str(trial), "--self-test"],
-                                check=True, capture_output=True, timeout=15)
-        if result.stdout.strip() != version.encode("ascii"):
-            raise ValueError("Startup check failed")
+        def check_startup(candidate):
+            result = subprocess.run([sys.executable, "-I", str(candidate), "--self-test"],
+                                    check=True, capture_output=True, timeout=15)
+            if result.stdout.strip() != version.encode("ascii"):
+                raise ValueError("Startup check failed")
+
+        check_startup(trial)
+        previous = Path(tmp) / "previous.pyz"
+        shutil.copy2(path, previous)
         os.replace(trial, path)
+        try:
+            check_startup(path)
+        except Exception:
+            os.replace(previous, path)
+            raise
