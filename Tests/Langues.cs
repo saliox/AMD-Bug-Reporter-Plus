@@ -95,6 +95,27 @@ internal static class Langues
                 "mises à jour après redémarrage");
             Langue.Choisir("xx");
             ok(Langue.Choix=="","choix invalide");
+            ok(relu.ResterActif && relu.IconeSeule && !relu.SuiviSuspendu,"suivi actif et fermeture près de l’horloge");
+            ok(vue.FermerFenetre(relu) && !vue.Visible,"croix vers la zone de notification");
+            vue.Show(); relu.IconeSeule=false;
+            ok(vue.FermerFenetre(relu) && vue.WindowState==FormWindowState.Minimized,"croix vers la barre des tâches");
+            vue.WindowState=FormWindowState.Normal; relu.ResterActif=false;
+            ok(!vue.FermerFenetre(relu),"fermeture complète optionnelle");
+            relu.ResterActif=relu.IconeSeule=true;
+            using var signal=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.AutoReset);
+            using var controleur=new Controleur(stockage,relu,signal,true);
+            var menu=controleur.MenuTest.Items;
+            var pause=menu["pauseMonitor"];
+            pause.PerformClick();
+            ok(stockage.Charger().SuiviSuspendu && !relu.Automatique && pause.Text==Langue.T("resumeMonitor"),"pause par le menu");
+            pause.PerformClick();
+            ok(!relu.SuiviSuspendu && relu.RepriseSuivi!=default && !relu.Automatique,"reprise indépendante de l’envoi");
+            menu["trayOnly"].PerformClick();
+            menu["background"].PerformClick();
+            var options=stockage.Charger();
+            ok(!options.ResterActif && !options.IconeSeule && !menu["trayOnly"].Enabled,"options de fermeture conservées");
+            menu["quit"].PerformClick();
+            ok(controleur.Termine,"quitter depuis l’icône");
         }finally{
             if(File.Exists(stockage.Fichier))File.Delete(stockage.Fichier);
             if(Directory.Exists(dir))Directory.Delete(dir);

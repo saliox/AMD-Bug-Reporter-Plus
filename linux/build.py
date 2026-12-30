@@ -66,6 +66,7 @@ Section: utils
 Priority: optional
 Maintainer: saliox <84040849+saliox@users.noreply.github.com>
 Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-3.0, systemd
+Recommends: gir1.2-ayatanaappindicator3-0.1
 Homepage: https://github.com/saliox/Sentinelle
 Description: Independent AMDGPU crash reporting assistant
  Groups related AMDGPU kernel events into a local report for manual review.

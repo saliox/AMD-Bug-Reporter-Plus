@@ -29,6 +29,18 @@ internal static class AutoTests
         var w=Wer("141");
         var x=TraceDe(w);
         Ok(x.Eligible&&x.Source.EndsWith("141"),"141");
+        var suiviPause=Registre.Neuf(t.AddSeconds(-1),true);
+        suiviPause.Integrer(new[]{TraceDe(Wer("141"))},m,t);
+        suiviPause.Suspendre(true,t.AddSeconds(1));
+        Ok(suiviPause.Automatique && suiviPause.Suivant(t.AddMinutes(2))==null &&
+            suiviPause.Rapports.Single().Etat==Statut.Local,"pause bloque aussi la file automatique");
+        var pendant=TraceDe(Wer("141"));
+        Ok(suiviPause.Integrer(new[]{pendant},m,t.AddMinutes(1))==0,"pas de collecte pendant la pause");
+        suiviPause.Suspendre(false,t.AddMinutes(2));
+        Ok(suiviPause.Integrer(new[]{pendant},m,t.AddMinutes(3))==0,"pas de rattrapage des incidents de pause");
+        var apres=Wer("141");apres.Date=t.AddMinutes(4);
+        suiviPause.Integrer(new[]{TraceDe(apres)},m,apres.Date);
+        Ok(suiviPause.Suivant(t.AddMinutes(5))!=null,"reprise des incidents futurs");
         Ok(TraceDe(Wer("0x117")).Eligible,"117");
         Ok(TraceDe(Wer("1a8")).Eligible==false && !TraceDe(Wer("1B8")).Eligible,"écran noir seul");
         Ok(TraceDe(Wer("144"))==null,"USB");

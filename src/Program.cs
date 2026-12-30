@@ -80,7 +80,12 @@ namespace Sentinelle
         readonly Contexte contexte=new();
         readonly Tableau vue;
         readonly NotifyIcon icone;
-        readonly ToolStripMenuItem mode,barre;
+        readonly ToolStripMenuItem mode,barre,pause,fondActif,iconeSeule,demarrage;
+        int generationSuivi;
+#if TESTS
+        internal ContextMenuStrip MenuTest=>icone.ContextMenuStrip;
+        internal bool Termine=>arret;
+#endif
         readonly System.Windows.Forms.Timer horloge=new(){Interval=1200};
         Machine machine;
         DateTime controle, lecture, sauvegarde, prochain, materiel;
@@ -101,30 +106,46 @@ namespace Sentinelle
             vue.Nouveautes+=Nouveautes;
             vue.Quitter+=Fermer;
             vue.Ouvrir+=Ouvrir;
-            vue.FormClosing+=(s,e)=>{if(e.CloseReason==CloseReason.UserClosing&&!arret){e.Cancel=true;vue.Reduire();}};
+            vue.FormClosing+=(s,e)=>{
+                if(e.CloseReason!=CloseReason.UserClosing||arret)return;
+                e.Cancel=true;
+                if(!vue.FermerFenetre(etat))vue.BeginInvoke((Action)Fermer);
+            };
             var menu=new ContextMenuStrip();
             ToolStripMenuItem Option(string cle,Action action){
-                var item=new ToolStripMenuItem(T(cle),null,(s,e)=>action()){Tag=cle};
+                var item=new ToolStripMenuItem(T(cle),null,(s,e)=>action()){Tag=cle,Name=cle};
                 menu.Items.Add(item);
                 return item;
             }
             Option("show",Afficher);
+            pause=Option("pauseMonitor",Suspendre);
+            menu.Items.Add(new ToolStripSeparator());
             mode=Option("auto",()=>Basculer(!etat.Automatique));
+            demarrage=Option("startup",()=>ChangerDemarrage(!Demarrage.Actif));
             barre=Option("taskbar",()=>ChangerBarre(!etat.BarreDesTaches));
+            fondActif=Option("background",()=>ReglerFermeture(true));
+            iconeSeule=Option("trayOnly",()=>ReglerFermeture(false));
             menu.Items.Add(new ToolStripSeparator());
             Option("bug",()=>{Afficher();Panneau.Ouvrir(vue,Rubrique.Signaler);});
             Option("news",()=>{Afficher();Nouveautes();});
             Option("license",AfficherLicence);
             menu.Items.Add(new ToolStripSeparator());
             Option("quit",Fermer);
-            icone=new NotifyIcon{Icon=vue.Icon,Text=Langue.Produit,ContextMenuStrip=menu,Visible=true};
-            icone.MouseClick+=(s,e)=>{if(e.Button==MouseButtons.Left)Afficher();};
+            icone=new NotifyIcon{Icon=vue.Icon,Text=Langue.Produit,ContextMenuStrip=menu};
+            icone.MouseClick+=(s,e)=>{
+                if(e.Button==MouseButtons.Left && !arret)
+                    menu.Show(Cursor.Position,ToolStripDropDownDirection.AboveLeft);
+            };
+            vue.Actions.Click+=(s,e)=>menu.Show(vue.Actions,new Point(vue.Actions.Width,vue.Actions.Height),ToolStripDropDownDirection.BelowLeft);
             icone.BalloonTipClicked+=(s,e)=>Afficher();
             Actualiser();
+#if !TESTS
+            icone.Visible=true;
             if(!fond)Afficher();
             else if(etat.BarreDesTaches){vue.WindowState=FormWindowState.Minimized;vue.Show();}
             horloge.Tick+=Battement;
             horloge.Start();
+#endif
         }
         [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h,int commande);
         [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
@@ -173,9 +194,33 @@ namespace Sentinelle
             if(arret)return;
             mode.Checked=etat.Automatique;
             barre.Checked=etat.BarreDesTaches;
+            fondActif.Checked=etat.ResterActif;
+            iconeSeule.Enabled=etat.ResterActif && etat.BarreDesTaches;
+            iconeSeule.Checked=etat.ResterActif && (etat.IconeSeule || !etat.BarreDesTaches);
+#if !TESTS
+            demarrage.Checked=Demarrage.Actif;
+#endif
+            pause.Tag=etat.SuiviSuspendu?"resumeMonitor":"pauseMonitor";
             foreach(var item in icone.ContextMenuStrip.Items.OfType<ToolStripMenuItem>())item.Text=T((string)item.Tag);
-            icone.Text=Langue.Produit+" • "+T(alerte!=""?"review":etat.Automatique?"enabled":"local");
-            vue.Actualiser(etat,machine,lecture,alerte,Demarrage.Actif);
+            icone.Text=Langue.Produit+" • "+T(etat.SuiviSuspendu?"paused":alerte!=""?"review":etat.Automatique?"enabled":"local");
+            vue.Actualiser(etat,machine,lecture,alerte,demarrage.Checked);
+        }
+        void ReglerFermeture(bool garder)
+        {
+            bool actif=etat.ResterActif,seule=etat.IconeSeule;
+            if(garder)etat.ResterActif=!actif;else etat.IconeSeule=!seule;
+            try{Sauver();}catch{etat.ResterActif=actif;etat.IconeSeule=seule;}
+            Actualiser();
+        }
+        void Suspendre()
+        {
+            generationSuivi++;
+            etat.Suspendre(!etat.SuiviSuspendu,DateTime.UtcNow);
+            contexte.Oublier();
+            controle=etat.DerniereLecture;
+            prochain=default;
+            try{Sauver();alerte="";}catch{}
+            Actualiser();
         }
         void Sauver()
         {
@@ -246,26 +291,30 @@ namespace Sentinelle
             if(!panne && !occupe && mises.Echeance(DateTime.UtcNow) && NetworkInterface.GetIsNetworkAvailable())
                 _ = mises.Verifier();
             if(reveil.WaitOne(0))Afficher();
+            if(etat.SuiviSuspendu)return;
             if(etat.Automatique)contexte.Observer();
             if(occupe || DateTime.UtcNow<prochain)return;
             occupe=true;
             try{
                 var instant=DateTime.UtcNow;
+                int cycle=generationSuivi;
                 var depuis=controle==default?(etat.DerniereLecture==default?instant.AddDays(-30):etat.DerniereLecture.AddMinutes(-2)):controle.AddSeconds(-25);
                 if(depuis>instant || depuis<instant.AddDays(-30))depuis=instant.AddDays(-30);
+                if(depuis<etat.RepriseSuivi)depuis=etat.RepriseSuivi;
                 if(machine==null || instant>materiel.AddMinutes(10))
                 {
                     machine=await Task.Run(Machine.Lire);
+                    if(arret||cycle!=generationSuivi)return;
                     materiel=instant;
                 }
                 var partiel=new System.Collections.Generic.HashSet<string>();
                 var traces=await Task.Run(()=>Detection.Collecter(depuis,machine,s=>partiel.Add(s)));
-                if(arret)return;
+                if(arret||cycle!=generationSuivi)return;
                 if(etat.Automatique)foreach(var t in traces.Where(t=>t.Quand>=etat.Debut))contexte.Completer(t);
                 var changements=etat.Integrer(traces,machine,DateTime.UtcNow);
                 if(initial || changements>0 || vue.Reperes.DateLecture<instant.AddMinutes(-10)) {
                     var reperes=await Task.Run(()=>ReperesLocaux.Lire(instant));
-                    if(arret)return;
+                    if(arret||cycle!=generationSuivi)return;
                     vue.Reperes=reperes;
                 }
                 lecture=controle=etat.DerniereLecture=instant;
@@ -305,9 +354,9 @@ namespace Sentinelle
                 {
                     etat.Reporter(r,DateTime.UtcNow,"La carte ou le pilote a changé depuis l’incident.",false);return;
                 }
-                if(arret || !etat.Automatique || r.Etat!=Statut.EnAttente)return;
+                if(arret || etat.SuiviSuspendu || !etat.Automatique || r.Etat!=Statut.EnAttente)return;
                 using var p=await Task.Run(()=>Transmission.Preparer(b,r.Quand));
-                if(arret||!etat.Automatique||r.Etat!=Statut.EnAttente)return;
+                if(arret||etat.SuiviSuspendu||!etat.Automatique||r.Etat!=Statut.EnAttente)return;
 #if !TESTS
                 var resultat=await Task.Run(()=>Transmission.Envoyer(p,b,()=>{
                     // Le marqueur durable précède le clic, même si Windows s'arrête pendant l'upload.

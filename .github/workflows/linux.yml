@@ -29,7 +29,7 @@ jobs:
       - name: Install test dependencies
         run: |
           sudo apt-get -qq update
-          sudo apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 xvfb xauth dbus-daemon systemd-journal-remote desktop-file-utils fonts-cantarell fonts-noto-cjk
+          sudo apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 gir1.2-ayatanaappindicator3-0.1 xvfb xauth dbus-daemon systemd-journal-remote desktop-file-utils fonts-cantarell fonts-noto-cjk
       - name: Test the parser against a synthetic systemd journal
         run: |
           test -x /usr/lib/systemd/systemd-journal-remote

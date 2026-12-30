@@ -174,6 +174,10 @@ class History:
         self.language = ""
         self.checked = 0
         self.auto = True
+        self.paused = False
+        self.resume_at = 0
+        self.background = True
+        self.tray_only = True
         self.saved = True
 
     def load(self):
@@ -184,6 +188,10 @@ class History:
             self.language = str(data.get("language", ""))
             self.checked = int(data.get("checked", 0))
             self.auto = data.get("auto") is not False
+            self.paused = data.get("paused") is True
+            self.resume_at = int(data.get("resume_at", 0))
+            self.background = data.get("background") is not False
+            self.tray_only = data.get("tray_only") is not False
         except FileNotFoundError:
             pass
         except (OSError, ValueError, TypeError, KeyError):
@@ -192,12 +200,20 @@ class History:
 
     def merge(self, new, now):
         low, high = (now - 30 * DAY) * 1e6, (now + 300) * 1e6
-        self.events = sorted(e for e in set(self.events).union(new) if low <= e.us <= high)[-LIMIT:]
+        recent = () if self.paused else (e for e in new if e.us >= self.resume_at)
+        self.events = sorted(e for e in set(self.events).union(recent) if low <= e.us <= high)[-LIMIT:]
+
+    def pause(self, value, now):
+        if self.paused and not value:
+            self.resume_at = int(now * 1e6)
+        self.paused = value
 
     def save(self):
         if not self.saved:
             return False
         payload = dict(language=self.language, auto=self.auto, checked=self.checked,
+                       paused=self.paused, resume_at=self.resume_at,
+                       background=self.background, tray_only=self.tray_only,
                        events=[[e.us, e.boot, e.device, e.kind, e.queue] for e in self.events])
         tmp = None
         try:

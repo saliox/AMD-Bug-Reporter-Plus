@@ -3,6 +3,7 @@ from datetime import datetime
 import os
 from pathlib import Path
 import threading
+import tempfile
 import time
 
 import gi
@@ -123,10 +124,15 @@ class Dashboard(Gtk.ApplicationWindow):
         self.update_status = ""
         self.update_ui = None
         self.retry_after = 0
+        self.scan_generation = 0
+        self.indicator = self.tray = self.tray_menu = None
+        self.icons = None
+        self.quitting = False
         self.connect("delete-event", self.on_close)
-        self.connect("destroy", lambda *_: setattr(self, "closed", True))
+        self.connect("destroy", self.shutdown)
         self.build()
         if not demo:
+            self.create_tray()
             self.refresh()
             GLib.timeout_add_seconds(20, self.refresh)
 
@@ -147,6 +153,12 @@ class Dashboard(Gtk.ApplicationWindow):
         state.set_valign(Gtk.Align.CENTER)
         self.status = put(state, label(align=1))
         self.time = put(state, label(name="sub", align=1))
+        self.quick = put(top, Gtk.MenuButton())
+        self.quick.add(Gtk.Image.new_from_icon_name("open-menu-symbolic", Gtk.IconSize.BUTTON))
+        self.quick.set_valign(Gtk.Align.CENTER)
+        self.quick.set_tooltip_text(t("menu"))
+        self.quick.get_accessible().set_name(t("menu"))
+        self.update_menus()
         center = put(root, box(False, 16, 20), True)
         left = put(center, style(box(True), "card"))
         left.set_size_request(345, 394)
@@ -196,9 +208,118 @@ class Dashboard(Gtk.ApplicationWindow):
         put(footer, box(), True)
         put(footer, button(t("bug"), self.bug))
         put(footer, button(t("news"), self.news))
-        put(footer, button(t("quit"), self.close))
+        put(footer, button(t("quit"), self.quit_app))
         self.display()
         self.show_all()
+
+    def create_tray(self):
+        # A modern desktop may offer StatusNotifier, XEmbed or neither.
+        try:
+            bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+            self.watcher = Gio.bus_watch_name_on_connection(
+                bus, "org.kde.StatusNotifierWatcher", Gio.BusNameWatcherFlags.NONE,
+                self.indicator_online, self.indicator_offline)
+        except GLib.Error:
+            self.classic_tray()
+
+    def classic_tray(self):
+        if self.closed or self.tray:
+            return
+        self.tray = Gtk.StatusIcon.new_from_pixbuf(self.get_icon())
+        self.tray.set_tooltip_text(BRAND)
+        self.tray.connect("activate", lambda *_: self.popup(1, Gtk.get_current_event_time()))
+        self.tray.connect("popup-menu", lambda icon, btn, stamp: self.popup(btn, stamp))
+        self.tray.connect("notify::embedded", lambda *_: self.recover_window())
+        self.tray.set_visible(True)
+
+    def indicator_online(self, *_):
+        if self.closed:
+            return
+        try:
+            gi.require_version("AyatanaAppIndicator3", "0.1")
+            from gi.repository import AyatanaAppIndicator3 as Indicator
+            self.icons = tempfile.TemporaryDirectory()
+            Path(self.icons.name, "amd-bug-reporter-plus.png").write_bytes(asset("docs/icone.png"))
+            app = Indicator.Indicator.new_with_path("amd-bug-reporter-plus", "amd-bug-reporter-plus",
+                                                    Indicator.IndicatorCategory.APPLICATION_STATUS, self.icons.name)
+            app.set_menu(self.tray_menu)
+            app.set_status(Indicator.IndicatorStatus.ACTIVE)
+            self.indicator = app
+            if self.tray:
+                self.tray.set_visible(False)
+                self.tray = None
+        except (ValueError, ImportError, AttributeError, OSError, GLib.Error):
+            self.classic_tray()
+
+    def indicator_offline(self, *_):
+        self.indicator = None
+        self.classic_tray()
+        self.recover_window()
+
+    def can_hide(self):
+        return bool(self.indicator or (self.tray and self.tray.is_embedded()))
+
+    def recover_window(self):
+        if not self.closed and not self.get_visible() and not self.can_hide():
+            self.show()
+            self.iconify()
+
+    def popup(self, button_no, stamp):
+        self.tray_menu.popup(None, None, Gtk.StatusIcon.position_menu, self.tray, button_no, stamp)
+
+    def quick_menu(self):
+        menu = Gtk.Menu()
+        def action(key, callback, checked=None):
+            cls = Gtk.MenuItem if checked is None else Gtk.CheckMenuItem
+            item = cls.new_with_label(self.t(key))
+            if checked is not None:
+                item.set_active(checked)
+            item.set_name(key)
+            item.connect("activate", lambda *_: callback())
+            menu.append(item)
+            return item
+        action("show", self.present)
+        action("resumeMonitor" if self.store.paused else "pauseMonitor", self.pause)
+        menu.append(Gtk.SeparatorMenuItem())
+        action("background", lambda: self.toggle("background"), self.store.background)
+        action("trayOnly", lambda: self.toggle("tray_only"), self.store.tray_only).set_sensitive(self.store.background)
+        menu.append(Gtk.SeparatorMenuItem())
+        action("bug", self.bug)
+        action("news", self.news)
+        action("quit", self.quit_app)
+        menu.show_all()
+        return menu
+
+    def update_menus(self):
+        self.quick.set_popup(self.quick_menu())
+        self.tray_menu = self.quick_menu()
+        if self.indicator:
+            self.indicator.set_menu(self.tray_menu)
+
+    def toggle(self, field):
+        setattr(self.store, field, not getattr(self.store, field))
+        self.save()
+        self.update_menus()
+        self.update_status_bar()
+
+    def pause(self):
+        self.scan_generation += 1
+        self.store.pause(not self.store.paused, time.time())
+        self.save()
+        self.update_menus()
+        self.display()
+        if not self.store.paused and not self.demo:
+            self.refresh()
+
+    def shutdown(self, *_):
+        self.closed = True
+        if hasattr(self, "watcher"):
+            Gio.bus_unwatch_name(self.watcher)
+        if self.tray:
+            self.tray.set_visible(False)
+        self.indicator = None
+        if self.icons:
+            self.icons.cleanup()
 
     def save(self):
         if not self.demo and not self.store.save():
@@ -219,6 +340,10 @@ class Dashboard(Gtk.ApplicationWindow):
     def update_status_bar(self):
         t = self.t
         key = self.warning or ("demo" if self.demo else "monitor" if self.last else "starting")
+        if self.store.paused and self.warning != "diskError":
+            self.status.set_text("●  " + t("paused"))
+            self.time.set_text(t("resumeMonitor") + "   ·   ☰")
+            return
         self.status.set_text("●  " + t("review" if self.warning else key))
         self.status.get_style_context().remove_class("warn" if not self.warning else "live")
         style(self.status, "warn" if self.warning else "live")
@@ -270,7 +395,7 @@ class Dashboard(Gtk.ApplicationWindow):
         self.copy.set_label(t("copy"))
         if row is None:
             self.heading.set_text(t("noResults" if self.store.events else "empty"))
-            self.body.set_text(t(self.warning or ("changeFilter" if self.store.events else "next")))
+            self.body.set_text(t("pauseHelp" if self.store.paused else self.warning or ("changeFilter" if self.store.events else "next")))
             return
         self.selected = row.incident[0].us
         kind = primary(row.incident)
@@ -289,12 +414,19 @@ class Dashboard(Gtk.ApplicationWindow):
         if self.busy:
             return True
         now = int(time.time())
+        if (self.portable and self.store.auto and self.store.saved and now >= self.retry_after
+                and not 0 <= now - self.store.checked < DAY):
+            self.check()
+        if self.store.paused:
+            return True
+        generation = self.scan_generation
         start = self.last - 60 if self.last and self.last <= now else now - 7 * DAY
+        start = max(start, self.store.resume_at // 1_000_000)
         self.busy = True
 
         def done(result):
             self.busy = False
-            if self.closed:
+            if self.closed or generation != self.scan_generation:
                 return
             old = self.store.events
             before = self.warning
@@ -314,9 +446,6 @@ class Dashboard(Gtk.ApplicationWindow):
             else:
                 self.update_status_bar()
         later(lambda: read_journal(start), done)
-        if (self.portable and self.store.auto and self.store.saved and now >= self.retry_after
-                and not 0 <= now - self.store.checked < DAY):
-            self.check()
         return True
 
     def open(self, url):
@@ -419,7 +548,18 @@ class Dashboard(Gtk.ApplicationWindow):
             self.prompt(BRAND, self.t("updateFail"), self.t("close"))
             return False
 
+    def quit_app(self):
+        self.quitting = True
+        if self.on_close() is False:
+            self.destroy()
+
     def on_close(self, *_):
+        if not self.quitting and self.store.background:
+            if self.store.tray_only and self.can_hide():
+                self.hide()
+            else:
+                self.iconify()
+            return True
         if self.ready and self.store.auto:
             self.apply()
         self.closed = True
@@ -430,7 +570,7 @@ def run(demo, path):
     app = Gtk.Application(application_id="io.github.saliox.Sentinelle" + (".Demo" if demo else ""))
 
     def activate(application):
-        window = application.get_active_window()
+        window = application.get_active_window() or next(iter(application.get_windows()), None)
         if window is None:
             setup()
             window = Dashboard(application, demo, path)

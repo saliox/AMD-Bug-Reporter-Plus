@@ -61,6 +61,21 @@ namespace Sentinelle
         public DateTime Debut, DerniereLecture;
         public bool Automatique;
         public bool BarreDesTaches=true;
+        public bool SuiviSuspendu;
+        public bool ResterActif=true;
+        public bool IconeSeule=true;
+        public DateTime RepriseSuivi;
+        public void Suspendre(bool pause,DateTime maintenant)
+        {
+            if(SuiviSuspendu==pause)return;
+            SuiviSuspendu=pause;
+            if(!pause){RepriseSuivi=DerniereLecture=maintenant;return;}
+            foreach(var r in Rapports.Where(x=>x.Etat==Statut.EnAttente)){
+                r.Etat=Statut.Local;
+                r.CodeNote="localNote";
+                r.Note="Suivi suspendu avant envoi.";
+            }
+        }
         public string LangueInterface="";
         public bool BloquerMisesAJour;
         public DateTime DerniereVerification;
@@ -79,9 +94,10 @@ namespace Sentinelle
         }
         internal int Integrer(IEnumerable<Trace> traces,Machine m,DateTime maintenant)
         {
+            if(SuiviSuspendu)return 0;
             var vus=new HashSet<string>(Connus,StringComparer.OrdinalIgnoreCase);
             int modifications=0;
-            var lot=traces.Where(s=>s.Quand<=maintenant.AddMinutes(2)).OrderBy(s=>s.Quand).ToArray();
+            var lot=traces.Where(s=>s.Quand>=RepriseSuivi && s.Quand<=maintenant.AddMinutes(2)).OrderBy(s=>s.Quand).ToArray();
             // Le dossier WER et le journal peuvent arriver dans le même lot, dans les deux ordres.
             var aliasParCle=lot.Where(s=>s.Alias!="").ToLookup(s=>s.Cle,s=>s.Alias,StringComparer.OrdinalIgnoreCase);
             foreach(var t in lot.Where(s=>s.Alias=="")){
@@ -154,17 +170,17 @@ namespace Sentinelle
 
         public Rapport Suivant(DateTime maintenant)
         {
-            if(!Automatique)return null;
+            if(SuiviSuspendu || !Automatique)return null;
             var prochain=Rapports.Where(r=>r.Etat==Statut.EnAttente && r.Eligible && r.Tentative==default && r.Quand>=Debut && r.ProchainEssai<=maintenant)
                 .OrderBy(r=>r.Quand).FirstOrDefault();
             if(prochain==null || Rapports.Any(r=>r.Tentative>maintenant.AddMinutes(-1)))return null;
             return prochain;
         }
-        public bool PeutConfier(Rapport r)=>Automatique && r!=null && r.Eligible && r.Quand>=Debut &&
+        public bool PeutConfier(Rapport r)=>!SuiviSuspendu && Automatique && r!=null && r.Eligible && r.Quand>=Debut &&
             r.Etat==Statut.Demande && r.Tentative!=default && Rapports.Contains(r);
         public void Marquer(Rapport r,DateTime maintenant)
         {
-            if(!Automatique || !Rapports.Contains(r) || !r.Eligible || r.Quand<Debut || r.Quand<maintenant.AddHours(-48)
+            if(SuiviSuspendu || !Automatique || !Rapports.Contains(r) || !r.Eligible || r.Quand<Debut || r.Quand<maintenant.AddHours(-48)
                 || r.Etat!=Statut.EnAttente || r.Tentative!=default)throw new InvalidOperationException("Rapport exclu de l’envoi.");
             r.Tentative=maintenant;
             r.Etat=Statut.Demande;

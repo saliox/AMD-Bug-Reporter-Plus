@@ -100,6 +100,17 @@ class MonitorTest(unittest.TestCase):
             with self.assertRaises(JournalError):
                 read_journal(10, denied)
 
+    def test_pause(self):
+        state = History()
+        state.pause(True, NOW)
+        event = decode(sample("amdgpu: GPU reset begin", 1))
+        state.merge([event], NOW + 2)
+        self.assertEqual(state.events, [])
+        state.pause(False, NOW + 4)
+        next_event = decode(sample("amdgpu: GPU reset begin", 6))
+        state.merge([event, next_event], NOW + 8)
+        self.assertEqual(state.events, [next_event])
+
     def test_i18n(self):
         for value, code in {"fr_CA.UTF-8": "fr", "zh_TW": "zh-Hant", "zh_HK": "zh-Hant",
                             "zh_CN": "zh-Hans", "pt_PT": "pt", "eo": "en", "ja_JP": "ja"}.items():

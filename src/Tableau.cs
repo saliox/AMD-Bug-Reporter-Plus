@@ -31,6 +31,7 @@ namespace Sentinelle
         public ReperesLocaux Reperes {get;set;}=new();
         public event Action<bool> ChangerMode,ChangerDemarrage,ChangerBarre;
         public event Action Quitter,Ouvrir,Nouveautes;
+        internal readonly Button Actions;
 
         sealed class Surface:Panel
         {
@@ -83,8 +84,11 @@ namespace Sentinelle
             haut.Paint+=(s,e)=>Banniere(e.Graphics,haut.Width/948f);
             Libelle(haut,Langue.Produit,91,17,412,36,18,true,Color.White);
             config=Libelle(haut,"Lecture de la configuration…",93,54,437,24,9.7f,false,C("C7D3E5"));
-            etat=Libelle(haut,"",698,23,222,25,10.6f,true,C("7BE7C2"),ContentAlignment.MiddleRight);
-            derniere=Libelle(haut,"",683,51,237,24,9.3f,false,C("C7D3E5"),ContentAlignment.MiddleRight);
+            etat=Libelle(haut,"",693,23,172,25,10.6f,true,C("7BE7C2"),ContentAlignment.MiddleRight);
+            derniere=Libelle(haut,"",683,51,182,24,9.0f,false,C("C7D3E5"),ContentAlignment.MiddleRight);
+            Actions=Bouton(haut,"☰",883,31,40,38,true);
+            Actions.Font=F(13,true);
+            Actions.Name="actions";
 
             var prefs=Bloc(23,117,902,76);
             prefs.Paint+=(s,e)=>{var k=prefs.Width/902f; using var p=new Pen(Trait);e.Graphics.DrawLine(p,571*k,15*k,571*k,61*k);};
@@ -161,6 +165,7 @@ namespace Sentinelle
             langue.SelectedIndex=Array.IndexOf(Codes,Choix)+1;
             if(langueAffichee==Code)return;
             langueAffichee=Code;
+            Actions.AccessibleName=T("menu");
             Text=Langue.Produit+"   ·   "+T("independent");
             retour.Stop();
             libLangue.Text=langue.AccessibleName=T("language");
@@ -187,6 +192,12 @@ namespace Sentinelle
         {
             if(ShowInTaskbar)WindowState=FormWindowState.Minimized;
             else Hide();
+        }
+        internal bool FermerFenetre(Registre suivi)
+        {
+            if(!suivi.ResterActif)return false;
+            if(suivi.IconeSeule)Hide();else Reduire();
+            return true;
         }
         protected override void OnResize(EventArgs e)
         {
@@ -354,12 +365,12 @@ namespace Sentinelle
                 Traduire();
                 config.Text=m==null?T("loading"):!m.Radeon?(m.ProcesseurAmd?T("processor")+"   ·   "+T("local"):T("nogpu")):
                     m.Carte+"   ·   "+(m.Pilote=="demo"?T("demo"):T("driver")+" "+m.Pilote);
-                etat.Text="●  "+T(erreur!=""?"review":lecture==default?"starting":"monitor");
-                etat.ForeColor=erreur!=""?C("FFBF91"):C("7BE7C2");
+                etat.Text="●  "+T(suivi.SuiviSuspendu?"paused":erreur!=""?"review":lecture==default?"starting":"monitor");
+                etat.ForeColor=erreur!=""||suivi.SuiviSuspendu?C("FFBF91"):C("7BE7C2");
                 derniere.Text=lecture==default?"":T("last",lecture.ToLocalTime().ToString("HH:mm:ss",Culture));
                 auto.Checked=suivi.Automatique;demarrage.Checked=lance;
                 barre.Checked=suivi.BarreDesTaches;
-                etatAuto.Text=T(erreur!=""?erreur:auto.Checked?"on":"off");
+                etatAuto.Text=T(erreur=="saveFail"?erreur:suivi.SuiviSuspendu?"pauseHelp":erreur!=""?erreur:auto.Checked?"on":"off");
                 rapports=suivi.Rapports;
                 ActualiserListe();
             }finally{miseAJour=false;}
