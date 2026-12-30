@@ -1,30 +1,29 @@
 <p align="center">
   <img src="docs/icone.png" width="70" height="70" alt="">
 </p>
-<h1 align="center">Sentinelle</h1>
-<p align="center">Find out what Windows recorded when your Radeon driver stopped responding.</p>
+<h1 align="center">AMD Bug Reporter+</h1>
+<p align="center">An independent, free app for Windows and Linux. Unaffiliated with AMD.</p>
 <p align="center">
-  <a href="https://github.com/saliox/Sentinelle/releases/latest/download/Sentinelle-Windows-x64.zip"><strong>Download for Windows x64</strong></a>
-  &nbsp; · &nbsp; <a href="CHANGELOG.md">What's new</a>
-  &nbsp; · &nbsp; <a href="https://github.com/saliox/Sentinelle/issues/new?template=bug.yml">Report a bug</a>
+  <a href="https://github.com/saliox/Sentinelle/releases/latest/download/Sentinelle-Windows-x64.zip"><strong>Windows x64</strong></a>
+  &nbsp; · &nbsp; <a href="https://github.com/saliox/Sentinelle/releases/latest/download/AMD-Bug-Reporter-Plus-Linux.deb"><strong>Ubuntu / Debian</strong></a>
+  &nbsp; · &nbsp; <a href="https://github.com/saliox/Sentinelle/releases/latest/download/AMD-Bug-Reporter-Plus-Linux.pyz"><strong>Linux portable</strong></a>
 </p>
 
-Your game freezes. The screen goes black for a few seconds, then comes back. By the time you open the AMD report form, you’re trying to remember what happened and when.
+Your screen goes black for a few seconds. The game closes. What do you put in the bug report?
 
-Sentinelle looks for AMD-related events in Windows, groups entries from the same incident and writes a report you can copy. For example, `0x141` means the graphics engine took too long to respond. That alone can’t tell you whether the card is faulty.
+AMD Bug Reporter+ finds the errors your system recorded, groups related entries and puts them in a report you can copy. For example, you might see that the GPU stopped responding at 16:25 and recovered four seconds later. That’s useful evidence even if the cause is still unknown.
 
-![Sentinelle showing a GPU timeout and five sample incidents](docs/tableau.png)
+| Windows | Linux |
+| --- | --- |
+| [![Windows example showing a Radeon timeout](docs/tableau.png)](docs/tableau.png) | [![Linux example showing an AMDGPU timeout and recovery](docs/linux.png)](docs/linux.png) |
 
-## Get started
+### Get started
 
-1. Extract the ZIP and open **Sentinelle.exe** on Windows 10 or 11 x64 with .NET Framework 4.8. If you’re upgrading, quit the old version first.
-2. Sentinelle follows your Windows display language. Use **Language** to change it.
-3. Select an incident and choose **Copy report**. To send it yourself, choose **Open AMD tool**.
+- **Windows 10 or 11** — Extract the ZIP and open `Sentinelle.exe`. The original filename keeps updates working for existing users. Requires .NET Framework 4.8.
+- **Linux** — Install the `.deb` or follow the [portable instructions](linux/README.md). The app reads AMDGPU events from the systemd journal.
 
-## What leaves my PC?
+Choose an incident and select **Copy report**. Closing the window keeps monitoring active by default. Click the tray icon or **☰** to pause, resume or quit.
 
-**Reports stay local by default.** If you enable automatic reporting, AMD’s tool sends eligible Radeon incidents along with system and driver details.
+**Reports stay local by default.** On Windows, you can opt into automatic reporting through AMD’s tool. On Linux, you decide what to paste into the public AMDGPU tracker.
 
-Sentinelle checks GitHub daily for signed updates and installs them when you quit. You can turn this off under **What’s new?** GitHub receives no crash reports.
-
-[How detection works](docs/audit.md) · [Free to use and share, resale prohibited](LICENSE) · Independent of AMD
+[What’s new](CHANGELOG.md) · [Report an app bug](https://github.com/saliox/Sentinelle/issues/new?template=bug.yml) · [Privacy and updates](docs/audit.md) · [License](LICENSE)

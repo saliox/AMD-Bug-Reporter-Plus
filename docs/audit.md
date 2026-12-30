@@ -1,10 +1,12 @@
-# What Sentinelle can tell you
+# Detection and privacy on Windows
 
-A Windows event can show that a graphics engine stopped responding. It rarely tells you why. Sentinelle groups related events and shows the evidence it found. If a hard freeze leaves no record, there may be nothing to show.
+For Linux, see [AMDGPU monitoring, history and updates](../linux/README.md).
+
+A Windows event can show that a graphics engine stopped responding. It rarely tells you why. AMD Bug Reporter+ groups related events and shows the evidence it found. If a hard freeze leaves no record, there may be nothing to show.
 
 ## Which incidents appear?
 
-| What happened | Evidence Sentinelle looks for |
+| What happened | Evidence AMD Bug Reporter+ looks for |
 | --- | --- |
 | A Radeon driver timed out or recovered | LiveKernelEvent 0x117, 0x141, 0x142, 0x187 or 0x1B0 in a Radeon context, or Display 4101 naming a Radeon driver |
 | A program crashed or stopped responding | Application Error 1000, Application Hang 1002 or Windows Error Reporting 1001 with a recognized AMD app or module |
@@ -20,17 +22,17 @@ On a system with multiple GPU brands, a generic graphics error is insufficient. 
 ## Reporting and privacy
 
 - Reports are local by default. Enabling automatic reporting applies to future eligible Radeon incidents. CPU, chipset, Ryzen Master, installation and inconclusive diagnostics stay local.
-- The separate [AMD Bug Report Tool](https://www.amd.com/en/resources/support-articles/faqs/AMDBRT.html) adds system information. Sentinelle recognizes French and English controls in that tool. If it cannot verify the tool or its fields, it stops. You can still copy the report.
-- Sentinelle records an attempt before clicking Send. An ambiguous response is left unconfirmed and is never retried automatically. This protects against repeat attempts after a restart. Sentinelle cannot see reports sent manually or independently verify delivery to AMD.
-- **Report a bug** opens a public form for problems with Sentinelle. It passes only the application version. Review anything you write before posting.
+- The separate [AMD Bug Report Tool](https://www.amd.com/en/resources/support-articles/faqs/AMDBRT.html) adds system information. AMD Bug Reporter+ recognizes French and English controls in that tool. If it cannot verify the tool or its fields, it stops. You can still copy the report.
+- AMD Bug Reporter+ records an attempt before clicking Send. An ambiguous response is left unconfirmed and is never retried automatically. This protects against repeat attempts after a restart. AMD Bug Reporter+ cannot see reports sent manually or independently verify delivery to AMD.
+- **Report a bug** opens a public form for problems with AMD Bug Reporter+. It passes only the application version. Review anything you write before posting.
 
 ## How updates work
 
-Sentinelle checks the public GitHub release page through its API. These requests expose the usual connection information, including your IP address. Sentinelle sends no incident data, account information or device identifiers. Switch off **Automatic updates from GitHub** in **What’s new?** for manual checks only.
+AMD Bug Reporter+ checks the public GitHub release page through its API. These requests expose the usual connection information, including your IP address. AMD Bug Reporter+ sends no incident data, account information or device identifiers. Switch off **Automatic updates from GitHub** in **What’s new?** for manual checks only.
 
-Only a newer stable version is eligible. The updater verifies a detached RSA/SHA-256 signature with the public key built into Sentinelle, checks the ZIP contents and compares the executable version with the release tag. The ZIP signature is separate from Windows Authenticode. The executable itself is unsigned.
+Only a newer stable version is eligible. The updater verifies a detached RSA/SHA-256 signature with the public key built into AMD Bug Reporter+, checks the ZIP contents and compares the executable version with the release tag. The ZIP signature is separate from Windows Authenticode. The executable itself is unsigned.
 
-Updates require a writable local folder and the original filename `Sentinelle.exe`. The app waits for ongoing work to finish, saves the current profile and replaces only the executable after exit. A startup check opens the new interface without loading the user profile. If that check fails, the updater attempts to restore the previous executable. Closing the window minimizes Sentinelle. Choose **Quit** to exit.
+Updates require a writable local folder and the original filename `Sentinelle.exe`. The app waits for ongoing work to finish, saves the current profile and replaces only the executable after exit. A startup check opens the new interface without loading the user profile. If that check fails, the updater attempts to restore the previous executable. By default the close button leaves the app running near the clock. Use **☰** to change this or **Quit** to exit. If you pause monitoring, pending reports are kept local and events during the pause are skipped. A submission already sent cannot be recalled.
 
 ## Build and test
 

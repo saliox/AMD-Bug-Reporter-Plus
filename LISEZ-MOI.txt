@@ -1,31 +1,32 @@
-SENTINELLE   |   Windows 10 / 11 x64   |   .NET Framework 4.8
+AMD Bug Reporter+    |    Windows 10 / 11 x64    |    .NET Framework 4.8
 
-Extract the ZIP to a folder you can write to and open Sentinelle.exe.
-Upgrading from an earlier release? Quit the old copy first.
-Use Language to change the interface. Select Windows to follow the system.
+Extract the ZIP to a writable folder and open Sentinelle.exe. Quit any older
+copy first. The filename keeps the existing update channel working.
 
-Reports stay on this PC by default. Automatic reporting to AMD and startup
-with Windows are off on a new profile. Existing preferences are preserved.
-If you enable automatic reporting, AMD receives eligible Radeon reports
-and system information through the separate AMD Bug Report Tool.
+The app is independent of AMD. Reports stay on this PC by default. If you
+enable automatic reporting, AMD receives eligible Radeon reports and system
+details through its separate Bug Report Tool. Previous preferences are kept.
 
-Open What's new? to manage automatic updates from GitHub. Signed updates
-install when you choose Quit. Closing the window only minimizes the app.
+Click the menu in the top right or the icon near the clock to pause monitoring,
+change what the close button does or quit. Pausing keeps unsent reports local.
+Automatic updates from GitHub can be switched off under What's new?
 The ZIP has a detached signature. The executable is unsigned.
 
-USAGE EN FRANÇAIS
+FRANÇAIS
 
 Extrais le ZIP dans un dossier accessible en écriture et lance Sentinelle.exe.
-Si tu mets à jour une ancienne version, quitte-la d’abord.
-Choisis Windows dans le menu Langue pour suivre la langue du système.
+Quitte d’abord toute ancienne version. Le nom du fichier assure la continuité
+des mises à jour.
 
-Sur un nouveau profil, le démarrage avec Windows et l’envoi à AMD sont
-désactivés. L’envoi automatique transmet à AMD les incidents Radeon admissibles
-et des données de configuration via son outil officiel. Tes réglages sont conservés.
+Cette application est indépendante d’AMD. Les rapports restent locaux par
+défaut. Si tu actives les envois, l’outil officiel transmet à AMD les rapports
+Radeon admissibles et des données de configuration. Tes réglages sont conservés.
 
-Le panneau « Quoi de neuf ? » permet de désactiver les mises à jour GitHub.
-Une mise à jour signée s’installe quand tu choisis Quitter. La croix réduit
-la fenêtre. L’archive est signée séparément. L’exécutable n’est pas signé.
+Le menu en haut à droite et l’icône près de l’horloge permettent de suspendre
+le suivi, de modifier le comportement de la croix ou de quitter l’application.
+Les rapports en attente restent locaux en cas de pause. Les mises à jour GitHub
+sont désactivables dans « Quoi de neuf ? ». L’archive est signée séparément.
+L’exécutable ne porte pas de signature Windows.
 
 https://github.com/saliox/Sentinelle
 Free to use and share under LICENSE. Resale prohibited.
