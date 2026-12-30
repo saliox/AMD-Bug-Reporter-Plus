@@ -1,0 +1,27 @@
+SENTINELLE 1.3.0  |  Windows 10 et 11 x64  |  Diffusion gratuite
+
+1. Extrais toute l’archive dans un dossier de ton choix.
+2. Si une ancienne version fonctionne, choisis Quitter depuis l’icône près de l’horloge.
+3. Lance Sentinelle.exe. Windows doit disposer de .NET Framework 4.8.
+4. Choisis une fiche, puis Copier le rapport pour relire le texte.
+
+Sur un nouveau profil, le suivi reste local. L’envoi et le démarrage avec Windows sont
+désactivés. Les réglages antérieurs restent mémorisés. Si tu actives les envois,
+les incidents Radeon admissibles peuvent ensuite être signalés automatiquement
+à AMD avec des informations sur ta configuration. L’outil officiel AMD est requis.
+Les diagnostics CPU, chipset, Ryzen Master et installation restent locaux.
+
+La croix réduit la fenêtre. Décoche Afficher dans la barre des tâches pour
+ne conserver que l’icône près de l’horloge. Un clic droit donne accès à Quitter.
+
+Cet exécutable indépendant n’est pas signé. Vérifie sa provenance et consulte
+le fichier SHA256SUMS.txt fourni avec la version GitHub avant de l’utiliser.
+
+Guide et code source
+https://github.com/saliox/Sentinelle
+
+Téléchargements et mises à jour
+https://github.com/saliox/Sentinelle/releases
+
+Respecte le fichier LICENSE fourni. La revente est interdite.
+Les données et les rapports d’incident de ton PC doivent rester privés.
