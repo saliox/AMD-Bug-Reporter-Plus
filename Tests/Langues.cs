@@ -40,6 +40,7 @@ internal static class Langues
             ok(Langue.Code==code && cles.SetEquals(Langue.Cles(code)),"catalogue "+code);
             ok(cles.All(k=>!string.IsNullOrWhiteSpace(Langue.T(k,1,2))),"libellés "+code);
             ok(filtre.Items[0].ToString()==Langue.T("all") && bouton.Text==Langue.T("bug"),"changement immédiat "+code);
+            ok(vue.Text.Contains("AMD Bug Reporter+") && vue.Text.Contains(Langue.T("independent")),"nom et indépendance "+code);
             ok(liste.SelectedItem==initial && !registre.Automatique && registre.BarreDesTaches,"réglages et sélection préservés "+code);
             ok(((Rapport)initial).Composer().Description.Contains(Langue.T("gpuTitle")),"description "+code);
             VerifierBoutons(vue);

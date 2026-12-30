@@ -74,14 +74,14 @@ namespace Sentinelle
             SuspendLayout();
             AutoScaleMode=AutoScaleMode.Dpi;AutoScaleDimensions=new SizeF(96,96);
             BackColor=Fond; ForeColor=Encre; Font=F(10); DoubleBuffered=true;
-            Text="Sentinelle"; StartPosition=FormStartPosition.CenterScreen;
+            Text=Langue.Produit+"   ·   "+T("independent"); StartPosition=FormStartPosition.CenterScreen;
             Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath)??SystemIcons.Application;
             ClientSize=new Size(948,646); FormBorderStyle=FormBorderStyle.FixedSingle; MaximizeBox=false;
             AutoScroll=true;
             var haut=new Surface{Bounds=new Rectangle(0,0,948,100),BackColor=C("152233"),Rayon=0};
             Controls.Add(haut);
             haut.Paint+=(s,e)=>Banniere(e.Graphics,haut.Width/948f);
-            Libelle(haut,"Sentinelle",91,17,430,36,18,true,Color.White);
+            Libelle(haut,Langue.Produit,91,17,412,36,18,true,Color.White);
             config=Libelle(haut,"Lecture de la configuration…",93,54,437,24,9.7f,false,C("C7D3E5"));
             etat=Libelle(haut,"",698,23,222,25,10.6f,true,C("7BE7C2"),ContentAlignment.MiddleRight);
             derniere=Libelle(haut,"",683,51,237,24,9.3f,false,C("C7D3E5"),ContentAlignment.MiddleRight);
@@ -161,6 +161,7 @@ namespace Sentinelle
             langue.SelectedIndex=Array.IndexOf(Codes,Choix)+1;
             if(langueAffichee==Code)return;
             langueAffichee=Code;
+            Text=Langue.Produit+"   ·   "+T("independent");
             retour.Stop();
             libLangue.Text=langue.AccessibleName=T("language");
             auto.AccessibleName=lib.Text=T("auto");

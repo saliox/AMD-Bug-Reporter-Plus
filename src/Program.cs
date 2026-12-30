@@ -13,11 +13,12 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 using static Sentinelle.Langue;
 
-[assembly: AssemblyTitle("Sentinelle")]
+[assembly: AssemblyTitle("AMD Bug Reporter+")]
+// The 1.4 updater requires this product ID and the original executable name.
 [assembly: AssemblyProduct("Sentinelle")]
 [assembly: AssemblyMetadata("Licence","Licence Sentinelle de diffusion gratuite 1.0")]
 [assembly: AssemblyDescription("Surveillance des incidents AMD et signalement des incidents graphiques Radeon")]
-[assembly: AssemblyVersion("1.4.0.0")]
+[assembly: AssemblyVersion("1.5.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace Sentinelle
@@ -62,7 +63,7 @@ namespace Sentinelle
                 using var contexte=new Controleur(stockage,etat,reveil,fond);
                 Application.Run(contexte);
             } catch(Exception) {
-                MessageBox.Show(T("startFail"),"Sentinelle",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                MessageBox.Show(T("startFail"),Langue.Produit,MessageBoxButtons.OK,MessageBoxIcon.Warning);
                 return 1;
             }
             return 0;
@@ -116,7 +117,7 @@ namespace Sentinelle
             Option("license",AfficherLicence);
             menu.Items.Add(new ToolStripSeparator());
             Option("quit",Fermer);
-            icone=new NotifyIcon{Icon=vue.Icon,Text="Sentinelle",ContextMenuStrip=menu,Visible=true};
+            icone=new NotifyIcon{Icon=vue.Icon,Text=Langue.Produit,ContextMenuStrip=menu,Visible=true};
             icone.MouseClick+=(s,e)=>{if(e.Button==MouseButtons.Left)Afficher();};
             icone.BalloonTipClicked+=(s,e)=>Afficher();
             Actualiser();
@@ -149,7 +150,7 @@ namespace Sentinelle
             if(flux==null)return;
             using var lecteur=new StreamReader(flux);
             using var fenetre=new Form {
-                Text="Sentinelle • "+T("license")+" (FR)",
+                Text=Langue.Produit+" • "+T("license")+" (FR)",
                 StartPosition=FormStartPosition.CenterScreen,AutoScaleMode=AutoScaleMode.Dpi,
                 ClientSize=new Size(680,520),MinimumSize=new Size(370,300),Padding=new Padding(16),
                 BackColor=Color.White,Font=SystemFonts.MessageBoxFont
@@ -165,7 +166,7 @@ namespace Sentinelle
         }
         void Notifier(string msg,ToolTipIcon type=ToolTipIcon.Info)
         {
-            if(!arret)icone.ShowBalloonTip(7000,"Sentinelle",msg,type);
+            if(!arret)icone.ShowBalloonTip(7000,Langue.Produit,msg,type);
         }
         void Actualiser()
         {
@@ -173,7 +174,7 @@ namespace Sentinelle
             mode.Checked=etat.Automatique;
             barre.Checked=etat.BarreDesTaches;
             foreach(var item in icone.ContextMenuStrip.Items.OfType<ToolStripMenuItem>())item.Text=T((string)item.Tag);
-            icone.Text="Sentinelle • "+T(alerte!=""?"review":etat.Automatique?"enabled":"local");
+            icone.Text=Langue.Produit+" • "+T(alerte!=""?"review":etat.Automatique?"enabled":"local");
             vue.Actualiser(etat,machine,lecture,alerte,Demarrage.Actif);
         }
         void Sauver()
@@ -226,7 +227,7 @@ namespace Sentinelle
         void ChangerDemarrage(bool actif)
         {
             try {Demarrage.Actif=actif;}
-            catch{MessageBox.Show(vue,T("settingsFail"),"Sentinelle");}
+            catch{MessageBox.Show(vue,T("settingsFail"),Langue.Produit);}
             Actualiser();
         }
         async void Ouvrir()
@@ -354,7 +355,7 @@ namespace Sentinelle
                 quitterApres=false;
                 try{Sauver();Installation.Preparer(mises.Prete,redemarrer);}
                 catch{
-                    MessageBox.Show(vue,T("updateFail"),"Sentinelle",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                    MessageBox.Show(vue,T("updateFail"),Langue.Produit,MessageBoxButtons.OK,MessageBoxIcon.Warning);
                     if(redemarrer){redemarrer=false;return;}
                 }
             }

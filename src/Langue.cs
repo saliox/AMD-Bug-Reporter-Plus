@@ -10,6 +10,7 @@ namespace Sentinelle
 {
     internal static class Langue
     {
+        public const string Produit="AMD Bug Reporter+";
         public static readonly string[] Codes={"en","fr","de","es","it","pt","nl","pl","ru","ja","ko","zh-Hans","zh-Hant"};
         public static readonly string Version=typeof(Langue).Assembly.GetName().Version.ToString(3);
         static readonly Dictionary<string,Dictionary<string,string>> Textes=Codes.ToDictionary(code=>code,Charger);

@@ -32,7 +32,7 @@ namespace Sentinelle
             MaximizeBox=false;MinimizeBox=false;ShowInTaskbar=false;
             BackColor=Color.White;ForeColor=Color.FromArgb(23,35,52);
             bool bug=mode==Rubrique.Signaler,infos=mode==Rubrique.Nouveautes;
-            Text="Sentinelle   ·   "+T(bug?"bug":infos?"news":"auto");
+            Text=Langue.Produit+"   ·   "+T(bug?"bug":infos?"news":"auto");
             var gris=Color.FromArgb(75,93,115);
             var rouge=Color.FromArgb(177,29,60);
             int largeur=566;
@@ -51,9 +51,9 @@ namespace Sentinelle
             }
             if(infos){
                 Ligne(Langue.Version+"    ·    "+T("current"),true);
+                Ligne(T("v15"));
+                Ligne("1.4.0",true);
                 Ligne(T("v14a")+" "+T("v14b"));
-                Ligne("1.3.0",true);
-                Ligne(T("v13"));
                 var opt=new CheckBox{Name="maj",Text=T("updateAuto"),Checked=mises?.Auto??true,
                     Bounds=new Rectangle(24,y,510,28),ForeColor=ForeColor,Font=new Font("Segoe UI",10.2f,FontStyle.Bold)};
                 Controls.Add(opt);
@@ -99,7 +99,7 @@ namespace Sentinelle
                     try{
                         if(ouvrir!=null)ouvrir(url);
                         else Process.Start(new ProcessStartInfo(url){UseShellExecute=true})?.Dispose();
-                    }catch{MessageBox.Show(this,T("openFail")+Environment.NewLine+url,"Sentinelle",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
+                    }catch{MessageBox.Show(this,T("openFail")+Environment.NewLine+url,Langue.Produit,MessageBoxButtons.OK,MessageBoxIcon.Warning);}
                 }
                 Principal.Click+=(s,e)=>Lien(bug?Formulaire:Depot+"/releases/latest");
                 Secondaire.Click+=(s,e)=>Lien(Depot+(bug?"/issues":"/blob/main/CHANGELOG.md"));

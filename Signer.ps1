@@ -3,7 +3,7 @@
 param([Parameter(Mandatory=$true)][string]$Archive)
 $ErrorActionPreference = 'Stop'
 $fichier = Get-Item -LiteralPath $Archive
-if ($fichier.Name -cne 'Sentinelle-Windows-x64.zip' -or $fichier.LinkType) {
+if ($fichier.Name -cnotin @('Sentinelle-Windows-x64.zip','AMD-Bug-Reporter-Plus-Linux.pyz','AMD-Bug-Reporter-Plus-Linux.deb') -or $fichier.LinkType) {
     throw 'Archive de publication attendue.'
 }
 $source = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'src\MisesAJour.cs'))

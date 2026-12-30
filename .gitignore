@@ -53,3 +53,15 @@ Validation.cs
 !/Tests/Langues.cs
 !/Tests/MisesAJour.cs
 !/Signer.ps1
+!/linux/
+/linux/*
+!/linux/*.py
+!/linux/README.md
+!/linux/public.pem
+!/linux/sentinelle/
+/linux/sentinelle/*
+!/linux/sentinelle/*.py
+!/linux/sentinelle/messages.txt
+!/.github/workflows/
+!/.github/workflows/linux.yml
+!/docs/linux.png

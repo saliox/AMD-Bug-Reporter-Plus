@@ -1,0 +1,5 @@
+"""Local AMDGPU incident reports. See LICENSE."""
+BRAND = "AMD Bug Reporter+"
+VERSION = "1.5.0"
+REPO = "https://github.com/saliox/Sentinelle"
+TRACKER = "https://gitlab.freedesktop.org/drm/amd/-/issues"

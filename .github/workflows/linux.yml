@@ -1,0 +1,55 @@
+name: Linux
+on:
+  push:
+    branches: [main, linux-preview]
+    paths:
+      - "linux/**"
+      - "lang/**"
+      - "docs/icone.png"
+      - "LICENSE"
+      - ".github/workflows/linux.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  ubuntu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      LANG: C.UTF-8
+      LANGUAGE: en
+      NO_AT_BRIDGE: "1"
+      GTK_THEME: Adwaita
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install test dependencies
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 xvfb xauth dbus-daemon systemd-journal-remote desktop-file-utils fonts-cantarell fonts-noto-cjk
+      - name: Test the parser against a synthetic systemd journal
+        run: |
+          test -x /usr/lib/systemd/systemd-journal-remote
+          /usr/bin/python3 linux/test_linux.py
+      - name: Build and verify both packages
+        run: |
+          /usr/bin/python3 linux/build.py
+          cd bin/linux
+          sha256sum *.pyz *.deb
+          /usr/bin/python3 -I AMD-Bug-Reporter-Plus-Linux.pyz --once --demo
+          dpkg-deb --contents AMD-Bug-Reporter-Plus-Linux.deb
+          sudo dpkg --install AMD-Bug-Reporter-Plus-Linux.deb
+          desktop-file-validate /usr/share/applications/amd-bug-reporter-plus.desktop
+          cmp /usr/bin/amd-bug-reporter-plus AMD-Bug-Reporter-Plus-Linux.pyz
+          xvfb-run -a /usr/bin/amd-bug-reporter-plus --self-test
+      - name: Check GTK controls and render a sample window
+        run: dbus-run-session -- xvfb-run -a -s "-screen 0 1600x1000x24" /usr/bin/python3 linux/test_desktop.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-demo
+          path: bin/linux/linux.png
+          if-no-files-found: error
+          retention-days: 7
