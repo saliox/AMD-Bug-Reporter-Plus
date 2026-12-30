@@ -1,7 +1,7 @@
 """Build the portable program and Debian package with no third-party build tools."""
 import gzip
 from io import BytesIO
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import tarfile
 import zipfile
 
@@ -35,6 +35,13 @@ def portable():
 def tar(entries):
     data = BytesIO()
     with tarfile.open(fileobj=data, mode="w", format=tarfile.GNU_FORMAT) as out:
+        directories = {p for name, _, _ in entries for p in PurePosixPath(name).parents}
+        for directory in sorted(directories, key=lambda p: (len(p.parts), str(p))):
+            folder = tarfile.TarInfo("./" if not directory.parts else f"./{directory}/")
+            folder.type = tarfile.DIRTYPE
+            folder.mode = 0o755
+            folder.uname = folder.gname = "root"
+            out.addfile(folder)
         for name, mode, body in entries:
             info = tarfile.TarInfo("./" + name)
             info.size, info.mode = len(body), mode
@@ -75,7 +82,7 @@ StartupNotify=true
 """
     contents = [(f"usr/bin/{COMMAND}", 0o755, application),
                 (f"usr/share/applications/{COMMAND}.desktop", 0o644, entry.encode()),
-                (f"usr/share/icons/hicolor/144x144/apps/{COMMAND}.png", 0o644, (ROOT / "docs/icone.png").read_bytes()),
+                (f"usr/share/pixmaps/{COMMAND}.png", 0o644, (ROOT / "docs/icone.png").read_bytes()),
                 (f"usr/share/doc/{COMMAND}/copyright", 0o644, (ROOT / "LICENSE").read_bytes())]
     return (b"!<arch>\n" + member("debian-binary", b"2.0\n") +
             member("control.tar.gz", tar([("control", 0o644, control.encode())])) +
