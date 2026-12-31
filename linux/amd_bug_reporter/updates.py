@@ -103,11 +103,22 @@ def install(path, package):
                 raise ValueError("Startup check failed")
 
         check_startup(trial)
-        previous = Path(tmp) / "previous.pyz"
-        shutil.copy2(path, previous)
-        os.replace(trial, path)
+        descriptor, backup_name = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".", suffix=".backup")
+        os.close(descriptor)
+        previous = Path(backup_name)
+        try:
+            shutil.copy2(path, previous)
+            os.replace(trial, path)
+        except Exception:
+            previous.unlink(missing_ok=True)
+            raise
         try:
             check_startup(path)
         except Exception:
-            os.replace(previous, path)
+            try:
+                os.replace(previous, path)
+            except Exception as rollback_error:
+                raise RuntimeError(f"Update failed; previous file preserved at {previous}") from rollback_error
             raise
+        else:
+            previous.unlink(missing_ok=True)

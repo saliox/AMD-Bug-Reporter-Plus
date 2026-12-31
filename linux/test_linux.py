@@ -79,6 +79,34 @@ class MonitorTest(unittest.TestCase):
             restored.load()
             self.assertEqual(restored.events, [])
 
+    def test_invalid_history_is_preserved(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "history.json"
+            original = json.dumps({"events": [None], "auto": False})
+            path.write_text(original)
+            h = History(path)
+            h.load()
+            self.assertTrue(h.damaged)
+            self.assertTrue(h.paused)
+            self.assertFalse(h.saved)
+            self.assertFalse(h.save())
+            self.assertEqual(path.read_text(), original)
+            h.pause(False, NOW)
+            self.assertTrue(h.save())
+            self.assertEqual(next(Path(d).glob("*.bak")).read_text(), original)
+
+    def test_invalid_history_preferences(self):
+        for field, value in [("auto", 0), ("background", 0), ("tray_only", 0),
+                             ("checked", -1), ("resume_at", -1), ("language", None), ("paused", 0)]:
+            with self.subTest(field=field), tempfile.TemporaryDirectory() as d:
+                path = Path(d) / "history.json"
+                path.write_text(json.dumps({"events": [], field: value}))
+                h = History(path)
+                h.load()
+                self.assertTrue(h.damaged)
+                self.assertTrue(h.paused)
+                self.assertFalse(h.saved)
+
     def test_paged_journal(self):
         def read(args, **opts):
             if "--output-fields=PRIORITY" in args:
@@ -262,6 +290,29 @@ class UpdatesTest(unittest.TestCase):
                 test.return_value.stdout = b"2.0.0"
                 updates.install(path, ("2.0.0", b"new", b"fixture"))
                 self.assertEqual(path.read_bytes(), b"new")
+
+    def test_rollback_failure_preserves_previous_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "example.pyz"
+            path.write_bytes(b"old")
+            real_replace = updates.os.replace
+            calls = 0
+            def replace(source, destination):
+                nonlocal calls
+                calls += 1
+                if calls == 2:
+                    raise OSError("rollback failed")
+                return real_replace(source, destination)
+            with patch.object(updates, "eligible", return_value=True), patch.object(updates, "verify"), \
+                    patch.object(updates.subprocess, "run") as test, patch("os.replace", side_effect=replace):
+                test.side_effect = [subprocess.CompletedProcess([], 0, b"2.0.0"),
+                                    subprocess.CalledProcessError(1, "startup")]
+                with self.assertRaises(RuntimeError):
+                    updates.install(path, ("2.0.0", b"new", b"fixture"))
+            self.assertEqual(path.read_bytes(), b"new")
+            backups = list(Path(d).glob("*.backup"))
+            self.assertEqual(len(backups), 1)
+            self.assertEqual(backups[0].read_bytes(), b"old")
 
 
 if __name__ == "__main__":
