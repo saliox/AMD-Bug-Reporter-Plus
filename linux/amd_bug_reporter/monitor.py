@@ -225,26 +225,45 @@ class History:
     def load(self):
         try:
             data = json.loads(self.path.read_text(encoding="utf-8"))
-            if not isinstance(data["events"], list) or type(data.get("paused", False)) is not bool:
+            if not isinstance(data, dict) or not isinstance(data.get("events"), list):
                 raise ValueError("Invalid history")
-            self.events = []
+            events = []
             for row in data["events"]:
-                if isinstance(row, list) and len(row) == 5:
-                    event = Event(*row)
-                    if event.valid():
-                        self.events.append(event)
-            self.language = str(data.get("language", ""))
-            self.checked = int(data.get("checked", 0))
-            self.auto = data.get("auto") is not False
-            self.paused = data.get("paused") is True
-            self.resume_at = int(data.get("resume_at", 0))
-            self.background = data.get("background") is not False
-            self.tray_only = data.get("tray_only") is not False
+                if not isinstance(row, list) or len(row) != 5:
+                    raise ValueError("Invalid history")
+                event = Event(*row)
+                if not event.valid():
+                    raise ValueError("Invalid history")
+                events.append(event)
+            language = data.get("language", "")
+            checked = data.get("checked", 0)
+            resume_at = data.get("resume_at", 0)
+            if not isinstance(language, str) or type(checked) is not int or checked < 0 or type(resume_at) is not int or resume_at < 0:
+                raise ValueError("Invalid history")
+            for key in ("auto", "paused", "background", "tray_only"):
+                if key in data and type(data[key]) is not bool:
+                    raise ValueError("Invalid history")
+            self.events = events
+            self.language = language
+            self.checked = checked
+            self.auto = data.get("auto", True)
+            self.paused = data.get("paused", False)
+            self.resume_at = resume_at
+            self.background = data.get("background", True)
+            self.tray_only = data.get("tray_only", True)
         except FileNotFoundError:
             pass
         except (OSError, ValueError, TypeError, KeyError, OverflowError):
-            self.saved = self.auto = False
-            self.damaged = self.paused = True
+            self.events = []
+            self.language = ""
+            self.checked = 0
+            self.auto = False
+            self.paused = True
+            self.resume_at = 0
+            self.background = True
+            self.tray_only = True
+            self.saved = False
+            self.damaged = True
         self.merge([], time.time())
 
     def merge(self, new, now):
